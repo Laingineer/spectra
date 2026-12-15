@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ board.title }} · Spectra{% endblock %}
+{% block content %}
+<section class="board-head">
+  <h1>{{ board.title }}</h1>
+  {% if !board.description.is_empty() %}<p class="lede">{{ board.description }}</p>{% endif %}
+  <p class="muted">{{ board.item_count }} image{% if board.item_count != 1 %}s{% endif %} · {{ board.share.label() }} ·
+    <a href="/b/{{ board.id }}/history">{{ versions }} version{% if versions != 1 %}s{% endif %}</a></p>
+  <p><a class="btn" href="/upload?board={{ board.id }}">Upload to this board</a></p>
+  <form method="post" action="/b/{{ board.id }}/share" class="share-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span class="muted">Who can see this board:</span>
+    {% let share = board.share %}
+    {% include "share_options.html" %}
+    <button class="btn ghost" type="submit">Update</button>
+  </form>
+  <details class="edit">
+    <summary>Edit board</summary>
+    <form method="post" action="/b/{{ board.id }}/edit" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Title <input type="text" name="title" value="{{ board.title }}" required></label>
+      <label>Description <textarea name="description" rows="2">{{ board.description }}</textarea></label>
+      <button class="btn" type="submit">Save</button>
+    </form>
+    <form method="post" action="/b/{{ board.id }}/delete" class="danger">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="link warn" type="submit">Delete board (images stay in your library)</button>
+    </form>
+  </details>
+</section>
+{% if cards.is_empty() %}
+<p class="muted center">This board is empty. Open any image and choose “Save to board”.</p>
+{% else %}
+{% include "grid.html" %}
+{% endif %}
+{% endblock %}

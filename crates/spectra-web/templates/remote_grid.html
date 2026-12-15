@@ -1,0 +1,26 @@
+<div class="grid">
+{% for c in cards %}
+  <div id="pin-{{ c.hash }}" class="pin remote">
+    <div class="ph-wrap">
+      {% if !c.placeholder.is_empty() %}<img class="ph" src="/ph/{{ c.placeholder }}" width="{{ c.w }}" height="{{ c.h }}" alt="">{% endif %}
+      {% if load_previews %}<img class="real" src="/rp/{{ peer.persona }}/{{ c.preview }}" width="{{ c.w }}" height="{{ c.h }}" alt="{{ c.title }}" loading="lazy">{% endif %}
+      <a class="pin-open" href="/peers/{{ peer.persona }}/i/{{ c.hash }}{{ pin_q }}" aria-label="Open {% if c.title.is_empty() %}this pin{% else %}{{ c.title }}{% endif %}"></a>
+    </div>
+    <div class="pin-bar">
+      <a class="pin-name" href="/peers/{{ peer.persona }}/i/{{ c.hash }}{{ pin_q }}">{% if c.title.is_empty() %}{{ c.size }}{% else %}{{ c.title }}{% endif %}</a>
+      {% if c.saved %}
+        <a class="btn small-btn ghost" href="/i/{{ c.hash }}">Saved</a>
+      {% else %}
+      <form method="post" action="/peers/{{ peer.persona }}/save" class="inline save-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="hash" value="{{ c.hash }}">
+        <input type="hidden" name="title" value="{{ c.title }}">
+        <input type="hidden" name="tags" value="{{ c.tags }}">
+        <input type="hidden" name="back" value="{{ back }}">
+        <button class="btn small-btn" type="submit">Save</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+{% endfor %}
+</div>

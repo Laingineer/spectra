@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Import from Pinterest · Spectra{% endblock %}
+{% block head %}{% if let Some(p) = progress %}{% if p.running %}<meta http-equiv="refresh" content="3">{% endif %}{% endif %}{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Import from Pinterest</h1>
+  {% if let Some(p) = progress %}
+  <div class="card">
+    <h2 class="first">{% if p.running %}<img class="spinner" src="/static/loader.svg" width="24" height="24" alt=""> Importing…{% else if p.error.is_some() %}Import stopped{% else %}Import finished{% endif %}</h2>
+    <p>{{ p.status }}</p>
+    {% if let Some(e) = p.error %}<p class="warn">{{ e }}</p>{% endif %}
+    {% if !boards.is_empty() %}
+    <ul class="hostlists">
+    {% for b in boards %}
+      <li class="hostlist">
+        <div>{% if b.board_id.is_empty() %}<b>{{ b.name }}</b>{% else %}<a href="/b/{{ b.board_id }}"><b>{{ b.name }}</b></a>{% endif %}{% if b.name != b.source %} <span class="muted small">from Pinterest’s “{{ b.source }}”</span>{% endif %}{% if b.done %} ✓{% endif %}</div>
+        <div class="small">{{ b.added }} new{% if b.already > 0 %} · {{ b.already }} already in your library{% endif %}{% if b.skipped > 0 %} · {{ b.skipped }} videos or pins without an image skipped{% endif %}{% if b.failed > 0 %} · <span class="warn">{{ b.failed }} failed</span>{% endif %}{% if b.total > 0 %} · board has about {{ b.total }}{% endif %}</div>
+      </li>
+    {% endfor %}
+    </ul>
+    {% endif %}
+    {% if !p.problems.is_empty() %}
+    <details><summary>Problems ({{ p.problems.len() }})</summary><ul class="small">{% for m in p.problems %}<li>{{ m }}</li>{% endfor %}</ul></details>
+    {% endif %}
+    {% if to_review > 0 %}<p><a class="btn{% if !p.running %} big{% else %} ghost{% endif %}" href="/review">Review {{ to_review }} imported image{% if to_review != 1 %}s{% endif %}{% if p.running %} so far{% endif %}</a> <span class="muted small">Go through each one and fix its title, description and tags with Tab and Enter.</span></p>{% endif %}
+    {% if !p.running %}<p><a class="btn ghost" href="/boards">See your boards</a> <a class="btn ghost" href="/library">See your library</a></p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if !busy %}
+  <form method="post" action="/import" class="card stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Pinterest links
+      <textarea name="links" rows="4" required autocomplete="off" spellcheck="false" placeholder="https://www.pinterest.com/yourname/&#10;https://www.pinterest.com/yourname/board-name/"></textarea>
+    </label>
+    <p class="muted small">Paste your profile link to bring over every public board, or paste board links, one per line. Next you choose where each board goes: keep it as a board (renamed if you like), put everything on one board, or add the images to your library with no board. Images come over full size, with titles, descriptions and the pin's source link. Imported images are private until you share them. Running an import again only adds new pins.</p>
+    <fieldset>
+      <legend>Connection</legend>
+      <label class="opt"><input type="radio" name="via" value="direct" checked> <span><b>Directly</b> (fastest). Pinterest sees your IP address, as it does when you use Pinterest.</span></label>
+      <label class="opt"><input type="radio" name="via" value="i2p"> <span><b>Through I2P</b>, using your router's HTTP proxy (port {{ proxy_port }}) and its outproxy. Pinterest doesn't see your IP address. Slower, and fails if your router has no outproxy or Pinterest blocks it.</span></label>
+    </fieldset>
+    <button class="btn big" type="submit">Next: choose boards</button>
+    <p class="muted small">Secret boards can't be imported this way: make a board public for a moment, import it, then make it secret again. Spectra reads boards the way Pinterest's website does, so a Pinterest change can break this until Spectra is updated.</p>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

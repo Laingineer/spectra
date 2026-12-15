@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}History of {{ board.title }} · Spectra{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>History of <a href="/b/{{ board.id }}">{{ board.title }}</a></h1>
+  <p class="muted">Every change to a board is saved as a signed version that points to the one before it, like commits in Git. When you share a board, peers can check that every version is genuine.</p>
+  <ol class="history">
+  {% for l in lines %}
+    <li><code title="{{ l.manifest }}">{{ l.short }}</code> <span>{{ l.time }}</span> <span class="muted">{{ l.count }} image{% if l.count != 1 %}s{% endif %}</span></li>
+  {% endfor %}
+  </ol>
+</section>
+{% endblock %}

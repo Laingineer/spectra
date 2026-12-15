@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = ["crates/spectra-core", "crates/spectra-net", "crates/spectra-web", "crates/spectra-import", "crates/spectra"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+
+[workspace.dependencies]
+spectra-core = { path = "crates/spectra-core" }
+spectra-web = { path = "crates/spectra-web" }
+spectra-net = { path = "crates/spectra-net" }
+spectra-import = { path = "crates/spectra-import" }
+serde_bytes = "0.11"
+thumbhash = "0.1.0"
+age = "0.13.0"
+age-core = "0.13.0"
+bech32 = "0.12"
+base64 = "0.23"
+anyhow = "1.0.105"
+askama = "0.16.1"
+axum = { version = "0.8.9", features = ["multipart"] }
+ciborium = "0.2.2"
+clap = { version = "4.6.10", features = ["derive"] }
+directories = "6.0.0"
+ed25519-dalek = "3.0.0"
+getrandom = "0.3"
+hex = "0.4.3"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
+img-parts = "0.4.2"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+sha2 = "0.11.3"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["full"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+uuid = { version = "1.29.3", features = ["v4"] }

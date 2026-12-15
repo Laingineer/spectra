@@ -1,0 +1,21 @@
+[package]
+name = "spectra-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+age.workspace = true
+spectra-core.workspace = true
+spectra-net.workspace = true
+spectra-import.workspace = true
+anyhow.workspace = true
+askama.workspace = true
+axum.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+serde.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+serde_json = "1.0.145"

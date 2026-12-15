@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{% if title.is_empty() %}Pin{% else %}{{ title }}{% endif %} · {{ author }} · Spectra{% endblock %}
+{% block content %}
+<p class="crumbs small"><a href="/">Discover</a> · <a href="/peers/{{ persona }}">{{ author }}</a>{% if !board.is_empty() %} · {{ board }}{% endif %}</p>
+<article class="detail pin-detail">
+  <div class="detail-img{% if blur %} nsfw-detail{% endif %}">
+    {% if blur %}<input type="checkbox" id="reveal" class="reveal-box"><label for="reveal" class="reveal-label">Sensitive image · select to show</label>{% endif %}
+    <div class="big-wrap">
+      <img class="behind-loader" src="/static/loader.svg" width="72" height="72" alt="">
+      {% if !full && !placeholder.is_empty() %}<img class="ph" src="/ph/{{ placeholder }}" width="{{ w }}" height="{{ h }}" alt="">{% endif %}
+      {% if full %}
+      <img class="real loading-bg" src="/rf/{{ persona }}/{{ hash }}" {% if width > 0 %}width="{{ width }}" height="{{ height }}"{% endif %} alt="{{ title }}">
+      {% else if !preview.is_empty() %}
+      <img class="real" src="/rp/{{ persona }}/{{ preview }}" width="{{ w }}" height="{{ h }}" alt="{{ title }}">
+      {% endif %}
+    </div>
+  </div>
+  <div class="panel">
+    <h1 class="pin-h1">{% if title.is_empty() %}Untitled{% else %}{{ title }}{% endif %}</h1>
+    <p class="muted">From <a href="/peers/{{ persona }}"><b>{{ author }}</b></a>{% if !board.is_empty() %}, on the board “{{ board }}”{% endif %}</p>
+    {% if !tags.is_empty() %}
+    <p class="chips">{% for t in tags %}<a class="chip" href="/?q={{ t }}">#{{ t }}</a>{% endfor %}</p>
+    {% endif %}
+
+    {% if saved %}
+    <p class="ok-line">In your library.</p>
+    <p><a class="btn" href="/i/{{ hash }}">Open your copy</a></p>
+    {% else %}
+    <form method="post" action="/peers/{{ persona }}/save" class="stack save-form pin-save">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="hash" value="{{ hash }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <label>Title <input type="text" name="title" value="{{ title }}" placeholder="Add a title"></label>
+      <label>Tags <input type="text" name="tags" value="{{ tags_str }}" placeholder="comma, separated"></label>
+      <label>Board
+        <select name="board">
+          <option value="">No board, just my library</option>
+          {% for b in boards %}<option value="{{ b.id }}">{{ b.title }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>or a new board <input type="text" name="new_board" placeholder="New board name"></label>
+      <button class="btn big" type="submit">Save to my library</button>
+      <p class="muted small">The full image is downloaded from {{ author }} and checked against its SHA-256 before it's added.</p>
+    </form>
+    {% endif %}
+
+    <div class="row">
+      <form method="post" action="/peers/{{ persona }}/follow" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="back" value="{{ here }}">
+        {% if followed %}<input type="hidden" name="on" value="off"><button class="btn ghost" type="submit">Following ✓</button>{% else %}<input type="hidden" name="on" value="on"><button class="btn ghost" type="submit">Follow {{ author }}</button>{% endif %}
+      </form>
+      <a class="btn ghost" href="/peers/{{ persona }}">All their boards</a>
+      {% if !full %}<a class="btn ghost" href="{{ here }}{% if here.contains('?') %}&{% else %}?{% endif %}full=true">View full size{% if !size.is_empty() %} ({{ size }}){% endif %}</a>{% else %}<a class="btn ghost" href="{{ here }}">Back to preview</a>{% endif %}
+    </div>
+    {% if full %}<p class="muted small">Full size is fetched from {{ author }} over I2P, checked, and kept in a small cache (clear it in <a href="/settings#cache">Settings</a>). It isn't added to your library unless you save it.</p>{% endif %}
+
+    <h2>Details</h2>
+    <dl class="facts">
+      {% if width > 0 %}<dt>Size</dt><dd>{{ width }} × {{ height }}{% if !size.is_empty() %}, {{ size }}{% endif %}</dd>{% endif %}
+      <dt>Shared by</dt><dd>{{ author }}{% if !their_name.is_empty() && their_name != author %} <span class="muted">(calls themselves “{{ their_name }}”)</span>{% endif %}<br><code>{{ fingerprint }}</code></dd>
+      <dt>SHA-256</dt><dd><code class="hash">{{ hash }}</code></dd>
+    </dl>
+
+    <form method="post" action="/nsfw" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="hash" value="{{ hash }}">
+      <input type="hidden" name="back" value="{{ here }}">
+      {% if nsfw %}<input type="hidden" name="on" value="off"><span class="muted small">On your NSFW list.</span> <button class="link small" type="submit">Not NSFW</button>{% else %}<input type="hidden" name="on" value="on"><button class="link small" type="submit">Mark as NSFW</button>{% endif %}
+    </form>
+    <form method="post" action="/peers/{{ persona }}/block" class="danger">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="back" value="/">
+      <button class="link warn" type="submit">Block {{ author }}</button>
+      <span class="muted small">Spectra forgets their pins and never contacts them again. Undo on the Peers page.</span>
+    </form>
+  </div>
+</article>
+
+{% if !more.is_empty() %}
+<h2 class="section-head">More from {{ author }}</h2>
+<div class="grid">
+{% for c in more %}
+{% include "feed_pin.html" %}
+{% endfor %}
+</div>
+{% endif %}
+{% if !similar.is_empty() %}
+<h2 class="section-head">Similar pins</h2>
+<p class="muted small">From the pins Spectra has cached, sharing tags with this one.</p>
+<div class="grid">
+{% for c in similar %}
+{% include "feed_pin.html" %}
+{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

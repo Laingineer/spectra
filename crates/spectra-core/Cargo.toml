@@ -1,0 +1,25 @@
+[package]
+name = "spectra-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+ciborium.workspace = true
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+image.workspace = true
+img-parts.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+sha2.workspace = true
+serde_bytes.workspace = true
+thumbhash.workspace = true
+age.workspace = true
+age-core.workspace = true
+bech32.workspace = true
+thiserror.workspace = true
+uuid.workspace = true

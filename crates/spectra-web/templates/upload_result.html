@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Uploaded · Spectra{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Upload finished</h1>
+  <ul class="results">
+  {% for l in lines %}
+    <li class="{% if l.ok %}ok{% else %}bad{% endif %}">
+      {% if let Some(h) = l.hash %}<a href="/i/{{ h }}">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}
+      <span>{{ l.status }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+  {% if to_review > 0 %}<p><a class="btn big" href="/review">Review {{ to_review }} new image{% if to_review != 1 %}s{% endif %}: titles, descriptions, tags</a></p>{% endif %}
+  <p>
+  {% if let Some(b) = board %}<a class="btn" href="/b/{{ b.id }}">Open {{ b.title }}</a>{% else %}<a class="btn" href="/library">Back to library</a>{% endif %}
+  <a class="btn ghost" href="/upload">Upload more</a>
+  </p>
+</section>
+{% endblock %}

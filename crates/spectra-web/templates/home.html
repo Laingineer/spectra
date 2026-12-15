@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{% if q.is_empty() %}Spectra{% else %}{{ q }} · Spectra{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><h1 class="first">My library</h1>
+  <a class="btn ghost" href="/import">Import from Pinterest</a>
+  <form class="search inline-search" action="/library" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Search your library" aria-label="Search your library"></form>
+</div>
+{% if let Some(n) = reviewed %}{% if *n > 0 %}<p class="notice">Reviewed {{ n }} image{% if *n != 1 %}s{% endif %}.</p>{% endif %}{% endif %}
+{% if to_review > 0 %}
+<p class="notice">{{ to_review }} new image{% if to_review != 1 %}s{% endif %} waiting for a title, description and tags. <a class="btn small-btn" href="/review">Review now</a></p>
+{% endif %}
+{% if total == 0 %}
+<section class="empty">
+  <h1>Your library is empty</h1>
+  <p>Everything you add stays on this computer. Nothing is shared unless you choose to share it.</p>
+  <p><a class="btn big" href="/import">Import from Pinterest</a> <a class="btn big ghost" href="/upload">Upload images</a></p>
+</section>
+{% else %}
+  {% if !tags.is_empty() %}
+  <div class="chips">
+    {% for (t, n) in tags %}<a class="chip{% if q == t.as_str() %} on{% endif %}" href="/library?q={{ t }}">{{ t }}<small>{{ n }}</small></a>{% endfor %}
+  </div>
+  {% endif %}
+  {% if !q.is_empty() %}
+  <p class="muted">{% if cards.is_empty() %}Nothing matches “{{ q }}”.{% else %}Results for “{{ q }}”{% endif %} <a href="/library">Clear</a></p>
+  {% endif %}
+  {% include "grid.html" %}
+  {% if let Some(p) = next_page %}
+  <p class="more"><a class="btn ghost" href="/library?q={{ q }}&page={{ p }}">Load more</a></p>
+  {% endif %}
+{% endif %}
+{% endblock %}

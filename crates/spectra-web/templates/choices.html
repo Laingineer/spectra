@@ -1,0 +1,62 @@
+<fieldset>
+  <legend>Personas</legend>
+  <p>Your persona is your identity on a network. By default Spectra makes a <strong>separate persona for each network</strong> (I2P, and LAN if you turn it on), so people can't link what you do on one network to what you do on another.</p>
+  <label class="opt"><input type="radio" name="persona_mode" value="separate" {% if !s.single %}checked{% endif %}> <span><b>Separate persona per network</b> (recommended)</span></label>
+  <label class="opt"><input type="radio" name="persona_mode" value="single" {% if s.single %}checked{% endif %}> <span><b>One persona everywhere.</b> Simpler, and friends see the same you on every network. Anyone who sees you on two networks can tell it's the same person.</span></label>
+</fieldset>
+
+<fieldset>
+  <legend>Local network sharing</legend>
+  <p>Spectra can find other Spectra users on your Wi-Fi or LAN. To be found, your computer announces itself to <strong>every device on that network</strong>, including on public or shared Wi-Fi.</p>
+  <label class="opt"><input type="radio" name="lan" value="off" {% if !s.lan %}checked{% endif %}> <span><b>Off</b> (recommended). You can still use I2P.</span></label>
+  <label class="opt"><input type="radio" name="lan" value="on" {% if s.lan %}checked{% endif %}> <span><b>On.</b> Good for a home network you trust.</span></label>
+</fieldset>
+
+<fieldset>
+  <legend>Timestamps on boards</legend>
+  <p>Each saved version of a board records when it was made. Exact times can <strong>fingerprint you</strong>: they reveal your time zone and daily routine, and matching times can link boards across personas. Rounding hides that.</p>
+  <label class="opt"><input type="radio" name="timestamps" value="hour" {% if s.ts == "hour" %}checked{% endif %}> <span><b>Round to the hour</b> (recommended)</span></label>
+  <label class="opt"><input type="radio" name="timestamps" value="day" {% if s.ts == "day" %}checked{% endif %}> <span><b>Round to the day.</b> Most private.</span></label>
+  <label class="opt"><input type="radio" name="timestamps" value="exact" {% if s.ts == "exact" %}checked{% endif %}> <span><b>Exact.</b> Only if fingerprinting isn't a concern for you.</span></label>
+</fieldset>
+
+<fieldset>
+  <legend>Photo metadata</legend>
+  <p>Photos often carry hidden data: GPS location, camera serial number, the time taken and editing software. Spectra removes it when you import an image. The pixels are not touched.</p>
+  <label class="opt"><input type="radio" name="strip" value="on" {% if s.strip %}checked{% endif %}> <span><b>Remove metadata on import</b> (recommended)</span></label>
+  <label class="opt"><input type="radio" name="strip" value="off" {% if !s.strip %}checked{% endif %}> <span><b>Keep metadata.</b> Anyone you share an image with can read it.</span></label>
+</fieldset>
+
+<fieldset>
+  <legend>Being introduced to others</legend>
+  <p>Spectra finds other people automatically: every node you know introduces you to the nodes it knows (“peer exchange”), so an address book is only needed once, to get started. For that to work, people have to agree to be introduced. If you do, people you never met will learn that your node exists. Your friend list is never passed on by anyone.</p>
+  <label class="opt"><input type="radio" name="announce" value="on" {% if s.announce %}checked{% endif %}> <span><b>Introduce me</b> (recommended). Others can find your public boards the same way you find theirs.</span></label>
+  <label class="opt"><input type="radio" name="announce" value="off" {% if !s.announce %}checked{% endif %}> <span><b>Don't introduce me.</b> Only people you give your address to can find you. Spectra still finds other people for you.</span></label>
+  <label>Your name for others <span class="muted small">(optional)</span>
+    <input type="text" name="display_name" value="{{ s.display_name }}" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. brutalist-archive">
+  </label>
+  <p class="muted small">While “Introduce me” is on, Spectra sends this name with your node, so people see it instead of a string of letters and numbers. Pick a handle, not your real name: everyone who meets your node can read it. Leave it empty and others see a made-up name like “amber-otter-4f2a”. Each person can still rename you for themselves.</p>
+</fieldset>
+
+<fieldset id="network">
+  <legend>I2P</legend>
+  {% if i2p.online %}
+  <p class="ok-line">Connected to your I2P router (SAM on port {{ i2p.sam_port }}).</p>
+  {% else if i2p.starting %}
+  <p>Connecting to your I2P router and building tunnels. The first time can take a minute or two.</p>
+  {% else if i2p.locked %}
+  <p>Spectra connects to I2P once you unlock it.</p>
+  {% else %}
+  <p class="warn">{{ i2p.problem }}</p>
+  <p>Spectra shares and browses over <b>I2P</b>, an anonymous network. Install an I2P router on this computer and Spectra connects to it through its SAM bridge (port 7656). Everything in your own library works without it.</p>
+  <ul class="small">
+    <li><b>i2pd</b> (small, recommended): <code>sudo apt install i2pd</code> on Debian or Ubuntu, or see <code>i2pd.website</code>. Its SAM bridge is on by default.</li>
+    <li><b>Java I2P</b>: from <code>geti2p.net</code>. Turn on the "SAM application bridge" in its router console under Clients.</li>
+  </ul>
+  {% endif %}
+  <p>Each I2P connection passes through several other people's routers so nobody can see who talks to whom. More hops is more anonymous; fewer is faster.</p>
+  <label class="opt"><input type="radio" name="hops" value="3" {% if s.hops >= 3 %}checked{% endif %}> <span><b>3 hops</b> (recommended, I2P's default)</span></label>
+  <label class="opt"><input type="radio" name="hops" value="2" {% if s.hops == 2 %}checked{% endif %}> <span><b>2 hops.</b> Faster, a little easier to trace.</span></label>
+  <label class="opt"><input type="radio" name="hops" value="1" {% if s.hops <= 1 %}checked{% endif %}> <span><b>1 hop.</b> Fastest. Only hides you from the person you're talking to, not from someone watching the network.</span></label>
+  <p class="muted small">Changes apply the next time Spectra starts.</p>
+</fieldset>

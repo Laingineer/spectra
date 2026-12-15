@@ -1,0 +1,5 @@
+<select name="share" aria-label="Sharing">
+  <option value="private" {% if share.as_str() == "private" %}selected{% endif %}>Private (only you)</option>
+  <option value="friends" {% if share.as_str() == "friends" %}selected{% endif %}>Friends</option>
+  <option value="public" {% if share.as_str() == "public" %}selected{% endif %}>Public (anyone who can reach you)</option>
+</select>

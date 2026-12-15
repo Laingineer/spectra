@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block head %}{% if active %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+{% block title %}Downloads · Spectra{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Downloads</h1>
+  {% if items.is_empty() %}
+  <p class="muted">Nothing downloaded yet. Browse a peer from <a href="/peers">Peers</a> and press Save.</p>
+  {% else %}
+  <ul class="results">
+  {% for d in items %}
+    <li class="{% if d.state == "Failed" %}bad{% else %}ok{% endif %}">
+      <div>
+        {% if d.state == "Saved" %}<a href="/i/{{ d.hash }}">{{ d.title }}</a>{% else %}{{ d.title }}{% endif %}
+        <div class="muted small">from {{ d.peer }}{% if !d.progress.is_empty() %} · {{ d.progress }}{% endif %}</div>
+        {% if d.state == "Downloading" %}<progress max="100" value="{{ d.pct }}"></progress>{% endif %}
+        {% if !d.error.is_empty() %}<div class="warn small">{{ d.error }}</div>{% endif %}
+      </div>
+      <span>{{ d.state }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+  <p class="muted small">If a download fails, press Save again. It continues from the last verified chunk.</p>
+  {% endif %}
+</section>
+{% endblock %}

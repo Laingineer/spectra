@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{% if following %}Following{% else %}Discover{% endif %} · Spectra{% endblock %}
+{% block toast %}{% if just_saved %}<div class="toast">Saving the image to your library. It shows up there once the download finishes.</div>{% endif %}{% if !cleared.is_empty() %}<div class="toast good">{{ cleared }}.</div>{% endif %}{% if !blocked.is_empty() %}<div class="toast good">Blocked {{ blocked }}. Spectra won't contact them again. <a href="/peers#blocked">Undo</a></div>{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="tabs">
+    <a class="tab{% if !following %} on{% endif %}" href="/">Discover</a>
+    <a class="tab{% if following %} on{% endif %}" href="/following">Following{% if follows > 0 %} <small>{{ follows }}</small>{% endif %}</a>
+  </div>
+  <form method="post" action="/discover/refresh" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="back" value="{{ back }}">
+    <button class="btn ghost small-btn" type="submit"{% if !i2p.online %} disabled title="Needs I2P"{% endif %}>Check for new pins</button>
+  </form>
+  <details class="cache-menu">
+    <summary class="btn ghost small-btn">Clear cache</summary>
+    <form method="post" action="/cache/clear" class="stack cache-pop">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="back" value="{{ base }}">
+      {% include "cache_options.html" %}
+      <button class="btn small-btn" type="submit">Clear selected</button>
+      <a class="small" href="/settings#cache">More in Settings</a>
+    </form>
+  </details>
+</div>
+
+<nav class="sortbar" aria-label="Sort cached pins">
+  <span class="muted small">Sort by</span>
+  {% for l in sorts %}<a class="sort{% if l.on %} on{% endif %}" href="{{ l.href }}" title="{{ l.hint }}">{{ l.label }}</a>{% endfor %}
+  {% if sort == "mixed" %}<a class="link small" href="{{ base }}{% if !q.is_empty() %}?q={{ q }}{% endif %}" title="Show a different mix">Shuffle again</a>{% endif %}
+</nav>
+
+{% if let Some(t) = taste %}
+<section class="taste">
+  {% if t.has_tags %}
+  <p class="small"><b>Your taste</b> <span class="muted">(from the tags on your own images, worked out on this computer only)</span>:
+    {% for tag in t.top %}<a class="chip" href="{{ base }}?sort=relevance&q={{ tag }}">#{{ tag }}</a>{% endfor %}</p>
+  {% if !t.related.is_empty() %}
+  <p class="small"><b>You might also like</b> <span class="muted">(tags that keep showing up next to yours)</span>:
+    {% for tag in t.related %}<a class="chip alt" href="{{ base }}?sort=relevance&q={{ tag }}">#{{ tag }}</a>{% endfor %}</p>
+  {% endif %}
+  {% else %}
+  <p class="small">Relevance learns from the tags on <a href="/library">your own images</a>. Tag a few (open an image and edit it) and pins that share them show up here first.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<p class="status-line">
+  {% if i2p.online %}<span class="dot on"></span> On I2P
+  {% else if i2p.starting %}<span class="dot"></span> Connecting to I2P… showing what you've seen before
+  {% else if i2p.locked %}<span class="dot"></span> <a href="/unlock">Unlock</a> to connect to I2P
+  {% else %}<span class="dot"></span> Offline: {{ i2p.problem }}{% endif %}
+  {% if total > 0 %}<span class="muted"> · {{ total }} pins cached{% if people > 0 %}, this page from {{ people }} {% if people == 1 %}person{% else %}people{% endif %}{% endif %}</span>{% endif %}
+  {% if refreshing %}<span class="muted"> · <img class="spinner" src="/static/loader.svg" width="18" height="18" alt=""> checking for new pins in the background, reload in a minute</span>{% endif %}
+</p>
+
+{% if !q.is_empty() %}
+<p class="muted">{% if cards.is_empty() && suggest.is_empty() %}No pins match “{{ q }}”.{% else %}Pins matching “{{ q }}”{% endif %} · <a href="{% if following %}/following{% else %}/{% endif %}">Clear</a> · <a href="/library?q={{ q }}">Search my library instead</a></p>
+{% endif %}
+
+{% if cards.is_empty() && suggest.is_empty() && q.is_empty() && taste.is_none() %}
+<section class="empty">
+  {% if following %}
+  <h1>You're not following anyone yet</h1>
+  <p>Open someone's pins from Discover or Peers and press <b>Follow</b>. Their new pins show up here first.</p>
+  <a class="btn" href="/">Back to Discover</a>
+  {% else %}
+  <h1>Nothing to discover yet</h1>
+  <p>Discover shows public boards from other Spectra users on I2P. It fills up once Spectra knows some nodes:</p>
+  <ol class="steps">
+    <li>{% if i2p.online %}<b>Connected to I2P.</b>{% else %}Install an I2P router (i2pd or Java I2P). See <a href="/settings#network">Settings</a>.{% endif %}</li>
+    <li>{% if books > 0 %}<b>Reading {{ books }} I2P address book{% if books != 1 %}s{% endif %}.</b> Spectra looks for names like <code>spectra-….i2p</code> and checks each one.{% else %}Add an I2P address book in <a href="/settings#addressbooks">Settings</a>, or <a href="/peers">add someone's address or name</a>.{% endif %}</li>
+    <li>{% if auto %}Spectra checks known nodes for new pins every 15 minutes.{% else %}Background checks are off. Use <b>Check for new pins</b>, or turn them on in <a href="/settings#discover">Settings</a>.{% endif %}</li>
+  </ol>
+  <p class="muted">Your own images are in <a href="/library">My library</a>.</p>
+  {% endif %}
+</section>
+{% else %}
+{% if !cards.is_empty() %}
+<div class="grid">
+{% for c in cards %}
+{% include "feed_pin.html" %}
+{% endfor %}
+</div>
+{% endif %}
+{% if !suggest.is_empty() %}
+<h2 class="section-head">You might like</h2>
+<p class="muted small">Pins without your tags, but close to them: their tags often sit next to yours, or they come from people whose pins match yours.</p>
+<div class="grid">
+{% for c in suggest %}
+{% include "feed_pin.html" %}
+{% endfor %}
+</div>
+{% endif %}
+{% if let Some(t) = taste %}{% if t.left_out > 0 && next_page.is_none() %}<p class="muted center small">{{ t.left_out }} cached pin{% if t.left_out != 1 %}s{% endif %} left out: no tie to your tags yet, or already saved. <a href="{{ base }}?sort=mixed">See everything mixed</a></p>{% endif %}{% endif %}
+{% if hidden > 0 %}<p class="muted center">{{ hidden }} pin{% if hidden != 1 %}s{% endif %} on your NSFW list {% if hidden != 1 %}are{% else %}is{% endif %} hidden. <a href="/settings#discover">Change</a></p>{% endif %}
+{% if let Some(p) = next_page %}
+<p class="more"><a class="btn ghost" href="{{ p }}">Load more</a></p>
+{% endif %}
+{% endif %}
+{% endblock %}

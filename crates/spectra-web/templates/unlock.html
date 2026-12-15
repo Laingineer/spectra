@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Unlock · Spectra{% endblock %}
+{% block content %}
+<section class="narrow unlock">
+  <h1>Unlock Spectra</h1>
+  <p class="muted">Your keys are protected with a passphrase. Sharing, browsing peers and messages stay off until you unlock.</p>
+  {% if let Some(e) = error %}<p class="warn">{{ e }}</p>{% endif %}
+  <form method="post" action="/unlock" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Passphrase <input type="password" name="passphrase" autocomplete="current-password" autofocus required></label>
+    <button class="btn big" type="submit">Unlock</button>
+  </form>
+  <p class="muted small">Forgot it? There's no reset. Without the passphrase your personas and messages can't be recovered. Your images and boards are not affected.</p>
+</section>
+{% endblock %}

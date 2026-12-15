@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Safety guide · Spectra{% endblock %}
+{% block content %}
+<section class="narrow guide">
+  {% if first %}
+  <p class="ok-line">You're set up. Before you share anything, take three minutes to read how Spectra keeps you safe and where its limits are.</p>
+  {% endif %}
+  <h1>Safety guide</h1>
+  <p class="lede">Spectra is private by default: nothing leaves this computer until you share it. This guide covers what changes when you do, and the habits that matter most.</p>
+
+  <nav class="toc">
+    <a href="#persona">1. Your persona</a> <a href="#personas">2. Separate personas</a> <a href="#sharing">3. What sharing reveals</a>
+    <a href="#metadata">4. Hidden photo data</a> <a href="#network">5. Your network exposure</a> <a href="#verify">6. Verifying people</a>
+    <a href="#messages">7. Messages</a> <a href="#device">8. This computer</a>
+  </nav>
+
+  <article id="persona">
+    <h2>1. Your persona is your account</h2>
+    <p>There are no usernames or passwords. Your persona is a key stored in the <code>identity</code> folder of your library. Whoever has that folder <b>is</b> you to everyone you know, and can read your messages.</p>
+    <ul>
+      <li>Back up the whole library folder to an encrypted drive. If you lose the key, you lose that identity for good.</li>
+      <li>Never send the <code>identity</code> folder to anyone, and never paste key files into chats or forms.</li>
+      <li>{% if protected %}Your keys are encrypted with your passphrase. Lock Spectra from Settings when you step away.{% else %}<b>Your keys aren't passphrase-protected.</b> <a href="/settings">Set a passphrase</a> so a copied library folder is useless without it.{% endif %}</li>
+      <li>A passphrase protects the keys, not your images, boards or peer list. Use full-disk encryption on this computer as well.</li>
+      <li>When protection is turned on, the old unencrypted key files are overwritten before deletion. On SSDs, copies can still linger in old blocks, which full-disk encryption covers.</li>
+    </ul>
+    <p class="setting">Your fingerprint: <code>{{ fingerprint }}</code> · Key passphrase: <b>{% if protected %}on{% else %}off{% endif %}</b></p>
+  </article>
+
+  <article id="personas">
+    <h2>2. Separate personas</h2>
+    <p>Each network gets its own persona by default, so people can't link your activity across networks by key. Use one persona everywhere only if being recognisable across networks is what you want.</p>
+    <p class="setting">Your setting: <b>{% if separate %}separate persona per network{% else %}one persona everywhere{% endif %}</b> · <a href="/settings">Change</a></p>
+  </article>
+
+  <article id="sharing">
+    <h2>3. What sharing reveals</h2>
+    <p>A shared board tells everyone who can see it that your node exists, when it's online, and what you collect. Taste is surprisingly identifying: a board of local places, or of your own photos, can point to who you are.</p>
+    <ul>
+      <li><b>Private</b> is the default. <b>Friends</b> shows a board only to peers you've marked as friends. <b>Public</b> shows it to anyone who reaches your node.</li>
+      <li>An image on a shared board is visible even if the image itself is set to Private.</li>
+      <li>Peers who saved your images keep them. Unsharing doesn't take copies back.</li>
+      <li>Being introduced to other peers (peer exchange) makes you easier to find. It's <b>{% if announce %}on{% else %}off{% endif %}</b> for you.</li>
+    </ul>
+  </article>
+
+  <article id="metadata">
+    <h2>4. Hidden photo data</h2>
+    <p>Phone photos often carry GPS coordinates, the camera's serial number and the exact time they were taken. Spectra removes this on import without changing the pixels. GIFs are kept as they are. The pixels themselves can still give you away: street signs, reflections, faces, the view from your window.</p>
+    <p class="setting">Your setting: <b>{% if strip %}metadata removed on import{% else %}metadata kept. Anyone you share with can read it{% endif %}</b> · <a href="/settings">Change</a></p>
+    <p class="setting">Board timestamps: <b>{{ ts }}</b>. Exact times can reveal your time zone and routine.</p>
+  </article>
+
+  <article id="network">
+    <h2>5. Your network exposure</h2>
+    <ul>
+      <li><b>I2P</b> hides who talks to whom: every connection passes through other people's routers, and nobody you share with learns your IP address. Your Spectra address is an I2P destination, not a location.</li>
+      <li>Your I2P router itself is visible to the I2P network as a router, so people watching your connection can tell you <em>use I2P</em>, but not that you use Spectra or what you look at.</li>
+      <li><b>First start:</b> a brand-new router downloads a list of other routers ("reseeding") over the normal internet once. To avoid that, start the router from a reseed file a friend gives you.</li>
+      <li><b>Tunnel length:</b> fewer hops are faster but easier to trace. Keep 3 unless browsing is too slow for you.</li>
+      <li>Your Spectra address stays the same while you keep this library. Anyone who has it can try to reach your node (but not find where it is).</li>
+      <li><b>Address books</b>, name checks and NSFW-list downloads use a second, throwaway I2P address that Spectra makes fresh each time it starts. Registrars and the nodes being checked can't link it to your node.</li>
+      <li><b>Registering an I2P name</b> (like <code>spectra-you.i2p</code>) publishes your node's address to everyone who reads that registrar's address book. Anyone can then see when your node is online. Skip it if you only share with friends.</li>
+      <li><b>Your NSFW list is shared</b> so others can blur what you've marked. It holds only hashes of public images; a hash can't be turned back into the image. Private and friends-only images are never in it. You can stop sharing in Settings.</li>
+      <li>Local network sharing is <b>{% if lan %}on{% else %}off{% endif %}</b>. When it's on, everyone on the same Wi-Fi can see that you run Spectra.</li>
+      {% if !i2p %}<li>Spectra isn't connected to I2P right now.</li>{% endif %}
+    </ul>
+  </article>
+
+  <article id="verify">
+    <h2>6. Verifying people</h2>
+    <p>A Spectra address includes the person's persona key, and Spectra checks that the right persona answers. But if someone swapped the address before it reached you, you'd be talking to them instead. Before marking someone as a friend, compare fingerprints in person or on a call you trust. Your fingerprint is shown above and on the Peers page.</p>
+  </article>
+
+  <article id="messages">
+    <h2>7. Messages</h2>
+    <ul>
+      <li>Messages are encrypted with <b>age</b> using post-quantum hybrid keys (ML-KEM-768 + X25519). Recordings of your traffic stay unreadable even to someone with a future quantum computer.</li>
+      <li>Spectra makes your age key from your persona, so there's nothing extra to back up. If you'd rather use a key you made yourself with <code>age-keygen</code>, add it under <a href="/settings#age">Settings</a>. Spectra keeps it encrypted with your passphrase, and keeps replaced keys so older messages stay readable.</li>
+      <li>Each message is signed, so a forged sender is rejected.</li>
+      <li>The content is hidden, but the fact that you talk, when, and roughly how much is not. Your peer learns your Spectra address, but not where you are.</li>
+      <li>Only friends and known peers can message you. Strangers are turned away.</li>
+      <li>Messages are stored encrypted. Anyone with your key folder can read them, so the backup advice above applies here too.</li>
+    </ul>
+  </article>
+
+  <article id="device">
+    <h2>8. This computer</h2>
+    <p>The Spectra page in your browser only answers on this computer (127.0.0.1) and rejects requests from other websites. But it has no password: anyone who can use your computer account can open it. Lock your screen when you step away.</p>
+  </article>
+
+  {% if first %}<p class="center"><a class="btn big" href="/">Start browsing</a></p>{% endif %}
+</section>
+{% endblock %}

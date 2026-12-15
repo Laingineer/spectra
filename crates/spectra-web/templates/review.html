@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Review new images · Spectra{% endblock %}
+{% block content %}
+<section class="review-wrap">
+  <div class="page-head">
+    <h1 class="first">Review new images</h1>
+    <span class="muted">{{ total }} waiting{% if done > 0 %} · {{ done }} done{% endif %}</span>
+  </div>
+  <p class="muted small review-help"><kbd>Tab</kbd> moves between fields (<kbd>Shift</kbd>+<kbd>Tab</kbd> goes back). <kbd>Enter</kbd> goes to the next field, and from tags to the next image; on the last image it saves this page and opens the next. <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line in a description. Tags are separated by commas.</p>
+  <form method="post" action="/review" class="review" id="review">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="done" value="{{ done }}">
+    {% for it in items %}
+    <fieldset class="review-item" id="r{{ it.i }}">
+      <input type="hidden" name="h{{ it.i }}" value="{{ it.hash }}">
+      <a class="review-thumb" href="/i/{{ it.hash }}" tabindex="-1"><img src="/preview/{{ it.preview }}" width="{{ it.w }}" height="{{ it.h }}" alt=""></a>
+      <div class="review-fields">
+        <label>Title <input type="text" name="t{{ it.i }}" value="{{ it.title }}" placeholder="Add a title" autocomplete="off" {% if it.i == 0 %}autofocus{% endif %}></label>
+        <label>Description <textarea name="d{{ it.i }}" rows="2" placeholder="What it is, where it's from…">{{ it.note }}</textarea></label>
+        <label>Tags <input type="text" name="g{{ it.i }}" value="{{ it.tags }}" placeholder="comma, separated" autocomplete="off" spellcheck="false"></label>
+        {% if !it.name.is_empty() %}<span class="muted small">{{ it.name }}</span>{% endif %}
+      </div>
+    </fieldset>
+    {% endfor %}
+    <div class="review-actions">
+      <button class="btn big" type="submit" name="action" value="save">{% if total > items.len() %}Save and show the next {% if total - items.len() > 20 %}20{% else %}{{ total - items.len() }}{% endif %}{% else %}Save and finish{% endif %}</button>
+      <button class="btn ghost" type="submit" name="action" value="finish" title="Saves what you typed on this page and leaves the rest as they are">Save, skip the rest</button>
+      <a class="link" href="/library">Later</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

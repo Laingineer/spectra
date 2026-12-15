@@ -1,0 +1,17 @@
+[package]
+name = "spectra"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+spectra-core.workspace = true
+spectra-web.workspace = true
+spectra-net.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+directories.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

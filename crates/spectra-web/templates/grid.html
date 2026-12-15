@@ -1,0 +1,8 @@
+<div class="grid">
+{% for c in cards %}
+  <a class="pin" href="/i/{{ c.hash }}">
+    <img src="/preview/{{ c.preview }}" width="{{ c.w }}" height="{{ c.h }}" alt="{{ c.title }}" loading="lazy">
+    {% if !c.title.is_empty() %}<span class="pin-title">{{ c.title }}</span>{% endif %}
+  </a>
+{% endfor %}
+</div>

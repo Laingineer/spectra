@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Upload · Spectra{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Upload images</h1>
+  <form method="post" action="/upload" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="drop">
+      <input type="file" name="files" accept="image/jpeg,image/png,image/gif,image/webp" multiple required>
+      <span>Choose JPEG, PNG, GIF or WebP files. You can pick many at once.</span>
+    </label>
+    <label>Tags <span class="muted">(comma separated, applied to every image)</span>
+      <input type="text" name="tags" placeholder="architecture, concrete, 1960s">
+    </label>
+    <label>Add to board
+      <select name="board">
+        <option value="">No board</option>
+        {% for b in boards %}<option value="{{ b.id }}" {% if b.id == preselect %}selected{% endif %}>{{ b.title }}</option>{% endfor %}
+      </select>
+    </label>
+    <p class="muted small">{% if strip %}Location, camera details and other hidden metadata will be removed. GIFs are kept as they are.{% else %}Metadata stripping is off in Settings, so hidden metadata will be kept.{% endif %}</p>
+    <button class="btn big" type="submit">Upload</button>
+  </form>
+</section>
+{% endblock %}

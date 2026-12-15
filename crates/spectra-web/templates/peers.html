@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Peers · Spectra{% endblock %}
+{% block toast %}{% if !just_blocked.is_empty() %}<div class="toast good">Blocked {{ just_blocked }}. Spectra won't contact them again.</div>{% endif %}{% endblock %}
+{% block content %}
+<section class="narrow wide">
+  <h1>Peers</h1>
+  <div class="card">
+    <h2 class="first">Your address</h2>
+    {% if let Some(a) = my_address %}
+      <p>Give this to people you want to share with. It contains your I2P address and this network's persona key.</p>
+      <code class="hash big-code">{{ a }}</code>
+      <p class="muted small">Persona fingerprint: <b>{{ my_fingerprint }}</b>. When you add each other, read fingerprints to each other over a channel you trust (in person, a call) to be sure nobody swapped the address.</p>
+    {% else %}
+      <p class="warn">{% if i2p.starting %}Connecting to I2P and building tunnels; this can take a minute or two.{% else if i2p.locked %}Unlock Spectra to connect to I2P.{% else %}{{ i2p.problem }}{% endif %}</p>
+      <p class="muted small">Your own library works offline. Browsing others needs I2P.</p>
+    {% endif %}
+    <p class="muted small">Introducing you to other peers is <b>{% if announce %}on{% else %}off{% endif %}</b>. <a href="/settings">Change</a></p>
+  </div>
+
+  <div class="card" id="discovery" data-running="{{ discovery.running }}">
+    <h2 class="first">Finding people</h2>
+    <p id="discovery-row">{% if discovery.running %}<img class="spinner" id="discovery-spin" src="/static/loader.svg" width="20" height="20" alt=""> {% endif %}<span id="discovery-text">{{ discovery.text }}</span></p>
+    <p class="muted small" id="discovery-detail">{{ discovery.detail }}</p>
+    {% if !discovery.failed.is_empty() %}
+    <details class="small">
+      <summary>{{ discovery.failed.len() }} node{% if discovery.failed.len() != 1 %}s{% endif %} didn't answer (tried 3 times; Spectra tries again in the next search)</summary>
+      <ul class="plain">
+      {% for f in discovery.failed %}<li><b>{{ f.0 }}</b>: <span class="muted">{{ f.1 }}</span></li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    <form method="post" action="/peers/discover" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn" type="submit"{% if !discovery.can_start %} disabled{% endif %}>{% if discovery.running %}Searching…{% else %}Find people now{% endif %}</button>
+      <span class="muted small">Spectra does this by itself every 5 minutes, sooner when a node didn't answer. This also reads your address books again.</span>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 class="first">Add a peer</h2>
+    <form method="post" action="/peers/add" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Their Spectra address or I2P name <input type="text" name="address" placeholder="spectra-sam.i2p, or spectra://….b32.i2p/…" required autocomplete="off" spellcheck="false"></label>
+      <p class="muted small">With just a name or a <code>.b32.i2p</code> address, Spectra first asks it, from a throwaway I2P address, which persona runs there. Compare fingerprints with the person to be sure.</p>
+      <label>Name (only you see this) <input type="text" name="nickname" placeholder="e.g. Sam"></label>
+      <label class="opt"><input type="checkbox" name="friend" value="on"> <span><b>Friend.</b> Friends can see boards you share with “Friends”.</span></label>
+      <button class="btn" type="submit">Add</button>
+    </form>
+  </div>
+
+  <h2>Known nodes</h2>
+  {% if peers.is_empty() %}
+  <p class="muted">No peers yet. Add someone's address above.</p>
+  {% else %}
+  <ul class="peers">
+  {% for p in peers %}
+    <li class="peer">
+      <div class="peer-main">
+        <span class="dot {% if p.online %}on{% endif %}" title="{{ p.status }}"></span>
+        <div>
+          <a href="/peers/{{ p.persona }}"><b>{{ p.label }}</b></a>
+          <span class="badge {{ p.trust }}">{{ p.trust }}</span>
+          {% if !p.their_name.is_empty() && p.their_name != p.label %}<span class="muted small">calls themselves “{{ p.their_name }}”</span>{% endif %}
+          <div class="muted small">{{ p.status }} · {{ p.source }} · <code>{{ p.fingerprint }}</code></div>
+          {% if !p.error.is_empty() %}<div class="warn small">{{ p.error }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="peer-actions">
+        <a class="btn" href="/peers/{{ p.persona }}">Browse</a>
+        <form method="post" action="/peers/{{ p.persona }}/check" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost" type="submit">Check</button>
+        </form>
+        <details class="more-actions">
+          <summary>More</summary>
+          <form method="post" action="/peers/{{ p.persona }}/trust" class="row">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <select name="trust">
+              <option value="friend" {% if p.trust == "friend" %}selected{% endif %}>Friend</option>
+              <option value="known" {% if p.trust == "known" %}selected{% endif %}>Known</option>
+              <option value="stranger" {% if p.trust == "stranger" %}selected{% endif %}>Stranger</option>
+            </select>
+            <button class="btn ghost" type="submit">Set</button>
+          </form>
+          <form method="post" action="/peers/{{ p.persona }}/rename" class="row">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="text" name="nickname" value="{{ p.nickname }}" placeholder="Name">
+            <button class="btn ghost" type="submit">Rename</button>
+          </form>
+          <p class="muted small">Address: <code class="hash">{{ p.addr }}</code></p>
+          <form method="post" action="/peers/{{ p.persona }}/delete">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link warn" type="submit">Forget this peer</button>
+          </form>
+          <form method="post" action="/peers/{{ p.persona }}/block">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/peers">
+            <button class="link warn" type="submit">Block: never contact again</button>
+          </form>
+        </details>
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+
+  <h2>Found in I2P address books</h2>
+  {% if listed.is_empty() %}
+    <p class="muted">{% if book_count == 0 %}No address books yet. <a href="/settings#addressbooks">Add one in Settings</a> to find public Spectra nodes.{% else %}No new Spectra nodes in your address books yet. Spectra checks them every 6 hours. <a href="/settings#addressbooks">Address book settings</a>{% endif %}</p>
+  {% else %}
+  <details class="listed">
+    <summary>{{ listed.len() }} public Spectra node{% if listed.len() != 1 %}s{% endif %}</summary>
+    <p class="muted small">Each one answered as a Spectra node. Opening one connects with your persona for this network, so it learns your Spectra address.</p>
+    <ul class="peers">
+    {% for p in listed %}
+      <li class="peer">
+        <div class="peer-main">
+          <span class="dot"></span>
+          <div>
+            <b>{{ p.label }}</b>
+            <div class="muted small"><code>{{ p.fingerprint }}</code></div>
+          </div>
+        </div>
+        <div class="peer-actions">
+          <a class="btn ghost" href="/peers/{{ p.persona }}">Browse</a>
+          <form method="post" action="/peers/{{ p.persona }}/block" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/peers">
+            <button class="link warn small" type="submit">Block</button>
+          </form>
+        </div>
+      </li>
+    {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+
+  <h2 id="blocked">Blocked</h2>
+  <p class="muted small">Spectra never connects to a blocked node, hangs up when it calls, skips it in introductions and address books, and keeps none of its pins. Blocking also forgets the node, so unblocking doesn't bring back its pins: Spectra meets it again the usual way.</p>
+  {% if blocked.is_empty() %}
+  <p class="muted">Nobody is blocked.</p>
+  {% else %}
+  <ul class="peers">
+  {% for b in blocked %}
+    <li class="peer">
+      <div class="peer-main"><div><b>{{ b.label }}</b><div class="muted small">{{ b.what }} · blocked {{ b.when }}</div></div></div>
+      <div class="peer-actions">
+        <form method="post" action="/blocked/remove" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ b.key }}">
+          <button class="btn ghost" type="submit">Unblock</button>
+        </form>
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/blocked/add" class="row card">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="address" placeholder="Block an I2P name, .b32.i2p address, Spectra address or node key" required autocomplete="off" spellcheck="false" aria-label="What to block">
+    <input type="text" name="label" placeholder="Note (only you see it)" aria-label="Note">
+    <button class="btn ghost" type="submit">Block</button>
+  </form>
+</section>
+{% endblock %}

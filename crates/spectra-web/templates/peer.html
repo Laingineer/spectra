@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ peer.label }} · Spectra{% endblock %}
+{% block content %}
+<section class="board-head">
+  <h1>{{ peer.label }}</h1>
+  <p class="muted"><span class="badge {{ peer.trust }}">{{ peer.trust }}</span> · <code>{{ peer.fingerprint }}</code> · {{ peer.status }}</p>
+  <form method="post" action="/peers/{{ peer.persona }}/follow" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="back" value="/peers/{{ peer.persona }}">
+    {% if followed %}<input type="hidden" name="on" value="off"><button class="btn ghost" type="submit">Following ✓</button>{% else %}<input type="hidden" name="on" value="on"><button class="btn" type="submit">Follow</button>{% endif %}
+  </form>
+  <form method="post" action="/peers/{{ peer.persona }}/nsfw-list" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if let Some(status) = nsfw_list %}<input type="hidden" name="on" value="off"><button class="btn ghost" type="submit" title="Stop using their list">Using their NSFW list ✓</button> <span class="muted small">{{ status }}</span>{% else %}<input type="hidden" name="on" value="on"><button class="btn ghost" type="submit" title="Blur images they marked NSFW, by your own NSFW setting">Use their NSFW list</button>{% endif %}
+  </form>
+  <form method="post" action="/peers/{{ peer.persona }}/block" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/peers">
+    <button class="link warn small" type="submit" title="Forget them and never contact them again">Block</button>
+  </form>
+  {% if !peer.their_name.is_empty() && peer.their_name != peer.label %}<p class="muted small">Calls themselves “{{ peer.their_name }}”.</p>{% endif %}
+</section>
+{% if let Some(e) = error %}
+  <p class="warn center">Couldn't reach this peer: {{ e }}</p>
+{% else %}
+  {% if boards.is_empty() && loose.is_empty() %}
+  <p class="muted center">This peer isn't sharing anything with you yet.</p>
+  {% endif %}
+  {% if !boards.is_empty() %}
+  <div class="boards">
+  {% for b in boards %}
+    <a class="board-card" href="/peers/{{ peer.persona }}/b/{{ b.manifest }}">
+      <div class="covers">{% for c in b.covers %}<img src="/rp/{{ peer.persona }}/{{ c }}" alt="" loading="lazy">{% endfor %}</div>
+      <b>{{ b.title }}</b>
+      <span class="muted">{{ b.count }} image{% if b.count != 1 %}s{% endif %}{% if !b.description.is_empty() %} · {{ b.description }}{% endif %}</span>
+    </a>
+  {% endfor %}
+  </div>
+  {% endif %}
+  {% if !loose.is_empty() %}
+  <h2>Shared images</h2>
+  {% let cards = loose %}
+  {% include "remote_grid.html" %}
+  {% endif %}
+{% endif %}
+{% endblock %}

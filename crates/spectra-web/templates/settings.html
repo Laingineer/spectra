@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Settings · Spectra{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Settings</h1>
+  <p><a href="/safety">Read the safety guide</a>: what each setting protects, and habits that keep you safe.</p>
+  {% if saved %}<p class="ok-line">Saved.</p>{% endif %}
+  <section class="card">
+    <h2 class="first">Key passphrase</h2>
+    {% if protected %}
+      <p class="ok-line">Your keys are encrypted with a passphrase.</p>
+      <form method="post" action="/lock" class="row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn ghost" type="submit">Lock now</button>
+        <span class="muted small">Stops sharing and messages until you unlock again.</span>
+      </form>
+      <details class="edit">
+        <summary>Change passphrase</summary>
+        <form method="post" action="/keys/change" class="stack">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>Current passphrase <input type="password" name="old" autocomplete="current-password" required></label>
+          <label>New passphrase <input type="password" name="passphrase" autocomplete="new-password" minlength="10" required></label>
+          <label>Type it again <input type="password" name="confirm" autocomplete="new-password" required></label>
+          <button class="btn" type="submit">Change passphrase</button>
+        </form>
+      </details>
+      <details class="edit">
+        <summary>Remove protection</summary>
+        <p class="warn small">Your keys will be stored unencrypted. Anyone who gets a copy of your library folder can become you and read your messages.</p>
+        <form method="post" action="/keys/remove" class="row">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="password" name="passphrase" placeholder="Current passphrase" autocomplete="current-password" required aria-label="Current passphrase">
+          <button class="btn ghost" type="submit">Remove protection</button>
+        </form>
+      </details>
+    {% else %}
+      <p class="warn">Your keys are stored unencrypted. Anyone who copies your library folder can become you and read your messages.</p>
+      <form method="post" action="/keys/protect" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Passphrase <input type="password" name="passphrase" autocomplete="new-password" minlength="10" required placeholder="At least 10 characters. Four random words work well"></label>
+        <label>Type it again <input type="password" name="confirm" autocomplete="new-password" required></label>
+        <p class="muted small">There's no reset. If you forget it, your personas and messages can't be recovered.</p>
+        <button class="btn" type="submit">Protect my keys</button>
+      </form>
+    {% endif %}
+  </section>
+  <section class="card" id="age">
+    <h2 class="first">Message encryption key</h2>
+    {% if age.own %}
+      <p class="ok-line">Messages to you are encrypted to your own age key.</p>
+    {% else %}
+      <p>Messages to you are encrypted to an age key Spectra made from your persona. You can use a key you made yourself instead.</p>
+    {% endif %}
+    <p class="muted small">Public key (peers encrypt to this):</p>
+    <p><code class="hash">{{ age.recipient }}</code></p>
+    {% if !age.post_quantum %}
+      <p class="warn small">This is a classic X25519 key. It works, but someone who records your messages today could read them with a future quantum computer. A post-quantum key (<code>age-keygen -pq</code>) avoids that.</p>
+    {% endif %}
+    <details class="edit">
+      <summary>{% if age.own %}Use a different key of mine{% else %}Use my own age key{% endif %}</summary>
+      <ol class="small">
+        <li>On a computer you trust, run <code>age-keygen -pq -o spectra.key</code> (age 1.3 or newer). Older keys from <code>age-keygen</code> work too.</li>
+        <li>Paste the contents of the file below. Spectra reads the line that starts with <code>AGE-SECRET-KEY-</code>.</li>
+      </ol>
+      <form method="post" action="/keys/age" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <textarea name="key" rows="4" required autocomplete="off" spellcheck="false" placeholder="AGE-SECRET-KEY-PQ-1…" aria-label="age secret key"></textarea>
+        {% if protected %}
+          <p class="muted small">Spectra stores it encrypted with your key passphrase.</p>
+        {% else %}
+          <p class="warn small">Your keys have no passphrase, so this key will be stored unencrypted in your library folder. Set a passphrase above first.</p>
+        {% endif %}
+        <p class="muted small">Peers start using the new key the next time they connect to you. Messages already on their way to the old key still open, because Spectra keeps old keys.</p>
+        <button class="btn" type="submit">Use this key</button>
+      </form>
+    </details>
+    {% if age.own %}
+      <form method="post" action="/keys/age/spectra" class="row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn ghost" type="submit">Go back to Spectra's key</button>
+      </form>
+    {% endif %}
+    {% if age.retired > 0 %}
+      <details class="edit">
+        <summary>{{ age.retired }} older key{% if age.retired != 1 %}s{% endif %} kept so earlier messages stay readable</summary>
+        <p class="warn small">Forgetting them makes messages that only they can open unreadable for good.</p>
+        <form method="post" action="/keys/age/forget" class="row">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="btn ghost" type="submit">Forget older keys</button>
+        </form>
+      </details>
+    {% endif %}
+  </section>
+  <section class="card" id="discover">
+    <h2 class="first">Discover</h2>
+    <form method="post" action="/settings/discover" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="opt"><input type="checkbox" name="auto" value="on"{% if discover_auto %} checked{% endif %}> <span><b>Check known nodes for new pins in the background.</b> Spectra asks nodes from your address books and peers what they share publicly, and saves small previews so Discover opens instantly. Those nodes learn your Spectra address, not where you are.</span></label>
+      <p><b>Images on your NSFW list</b> ({{ nsfw_count }} so far)</p>
+      <label class="opt"><input type="radio" name="nsfw_mode" value="blur"{% if nsfw_mode == "blur" %} checked{% endif %}> <span><b>Blur</b> until you select them (recommended)</span></label>
+      <label class="opt"><input type="radio" name="nsfw_mode" value="hide"{% if nsfw_mode == "hide" %} checked{% endif %}> <span><b>Hide</b> them completely</span></label>
+      <label class="opt"><input type="radio" name="nsfw_mode" value="show"{% if nsfw_mode == "show" %} checked{% endif %}> <span><b>Show</b> them like any other image</span></label>
+      <label>Tags that add an image to the list automatically <input name="nsfw_tags" value="{{ nsfw_tags }}" autocomplete="off" spellcheck="false"></label>
+      <p class="muted small">Any image with one of these tags is added when you see or save it, and you can mark or unmark any image by hand. You also use {{ nsfw_subs }} other {% if nsfw_subs == 1 %}person's list{% else %}people's lists{% endif %}: open someone on the Peers page and press <b>Use their NSFW list</b>. Unmarking an image overrides their lists.</p>
+      <button class="btn" type="submit">Save</button>
+    </form>
+    <form method="post" action="/settings/share-nsfw" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if share_nsfw %}
+        <input type="hidden" name="on" value="off">
+        <span><b>Your NSFW list is shared.</b> Anyone with your address can download it. It holds your own marks and tags for public images only: private and friends-only images, and entries from other people's lists, are never in it.</span>
+        <button class="btn ghost" type="submit">Stop sharing</button>
+      {% else %}
+        <input type="hidden" name="on" value="on">
+        <span>Your NSFW list stays on this computer.</span>
+        <button class="btn ghost" type="submit">Share it</button>
+      {% endif %}
+    </form>
+  </section>
+
+  <section class="card" id="addressbooks">
+    <h2 class="first">I2P address books</h2>
+    <p>Spectra reads these <code>hosts.txt</code> feeds, picks out names that say they're Spectra nodes (<code>spectra-….i2p</code>, <code>….spectra.i2p</code>, or a <code>#!spectra=</code> tag) and asks each one, from a throwaway I2P address, whether it really runs Spectra. The ones that do appear on the <a href="/peers">Peers</a> page.</p>
+    <p class="small">Address books are only for getting started. Once Spectra knows a few nodes, each of them introduces it to the nodes they know, and those to theirs, so new people turn up by themselves. Spectra reads address books again only if fewer than {{ reseed_below }} nodes answered in the last three days{% if live_peers > 0 %} (right now: {{ live_peers }}){% endif %}.</p>
+    {% if books.is_empty() %}
+      <p class="muted">No address books yet.</p>
+    {% else %}
+    <ul class="hostlists">
+    {% for b in books %}
+      <li class="hostlist">
+        <div><code class="hash">{{ b.url }}</code></div>
+        <div class="small">{{ b.status }}</div>
+        {% if !b.error.is_empty() %}<div class="warn small">{{ b.error }}</div>{% endif %}
+        <form method="post" action="/addressbooks/remove" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="url" value="{{ b.url }}">
+          <button class="link warn" type="submit">Remove</button>
+        </form>
+      </li>
+    {% endfor %}
+    </ul>
+    <form method="post" action="/addressbooks/refresh" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn ghost" type="submit"{% if !reachable %} disabled title="Needs I2P"{% endif %}>Check now</button>
+      <span class="muted small">Large address books take a while over I2P.</span>
+    </form>
+    {% endif %}
+    <details class="edit">
+      <summary>Add an address book</summary>
+      <form method="post" action="/addressbooks/add" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Feed <input type="text" name="url" required autocomplete="off" spellcheck="false" placeholder="http://reg.i2p/hosts.txt"></label>
+        <p class="muted small">Any I2P registrar's <code>hosts.txt</code> works, like <code>http://stats.i2p/cgi-bin/newhosts.txt</code>. Names are looked up through your I2P router.</p>
+        <button class="btn" type="submit">Add</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="card" id="i2pname">
+    <h2 class="first">Your I2P name</h2>
+    <p>To be found by other Spectra users, register a name that starts with <code>spectra-</code> at an I2P registrar. Spectra makes the signed line the registrar needs, so you don't have to export your keys.</p>
+    <p class="warn small">A registered name is public: everyone who reads that address book can see your node and when it's online. Use a name you don't use anywhere else.</p>
+    <form method="post" action="/settings/i2p-name" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="text" name="name" value="{{ i2p_name }}" maxlength="67" placeholder="spectra-yourname.i2p" aria-label="I2P name" autocomplete="off" spellcheck="false">
+      <button class="btn ghost" type="submit">Save</button>
+    </form>
+    {% if let Some(line) = registration %}
+      <ol class="small">
+        <li>Open <code>http://reg.i2p/add</code> (or <code>http://stats.i2p/i2p/addkey.html</code>) in your I2P browser.</li>
+        <li>Enter <b>{{ i2p_name }}</b> as the name and paste your destination. Where the form asks for a <b>registration authentication</b> string, paste the signed line.</li>
+        <li>Keep Spectra running: registrars check that the name answers. Visitors who open it in a browser see a page saying it's a Spectra node.</li>
+      </ol>
+      <label class="small">Signed line <textarea readonly rows="4" spellcheck="false">{{ line }}</textarea></label>
+      {% if let Some(d) = destination %}<label class="small">Destination <textarea readonly rows="3" spellcheck="false">{{ d }}</textarea></label>{% endif %}
+    {% else if !i2p_name.is_empty() %}
+      <p class="muted small">Unlock Spectra and connect to I2P once to make the signed line.</p>
+    {% endif %}
+  </section>
+  <form method="post" action="/settings" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% include "choices.html" %}
+    <button class="btn big" type="submit">Save</button>
+  </form>
+  <section class="card" id="cache">
+    <h2 class="first">Cache and stored data</h2>
+    {% if !cleared.is_empty() %}<p class="ok-line">{{ cleared }}.</p>{% endif %}
+    <p class="small">Spectra keeps what it has seen from other people so Discover opens instantly, even offline. Clearing it never touches your own images, boards, friends, follows, messages or NSFW lists.</p>
+    <form method="post" action="/cache/clear" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="back" value="/settings">
+      {% include "cache_options.html" %}
+      <button class="btn ghost" type="submit">Clear selected</button>
+    </form>
+    <p class="muted small">Blocked nodes are listed on the <a href="/peers#blocked">Peers page</a>.</p>
+  </section>
+  {% if let Some(a) = my_address %}<p class="muted small">Your Spectra address: <code class="hash">{{ a }}</code></p>{% endif %}
+  <p class="muted small">Your library is stored in <code>{{ data_dir }}</code>.</p>
+</section>
+{% endblock %}

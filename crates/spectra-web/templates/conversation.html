@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ label }} · Messages · Spectra{% endblock %}
+{% block content %}
+<section class="narrow">
+  <p class="muted"><a href="/messages">Messages</a></p>
+  <h1>{{ label }}</h1>
+  <p class="muted small">Fingerprint <code>{{ fingerprint }}</code>. Check it with this person in person or on a call before you share anything sensitive.</p>
+  {% if stranger %}<p class="warn small">This peer is a stranger to you, so they can't send you messages. Mark them as known or friend on the <a href="/peers">Peers</a> page if you trust them.</p>{% endif %}
+  <div class="chat">
+    {% for b in bubbles %}
+    <div class="bubble {% if b.outgoing %}out{% else %}in{% endif %}{% if b.broken %} broken{% endif %}">
+      <p>{{ b.text }}</p>
+      <span class="meta">{{ b.time }}{% if !b.status.is_empty() %} · {{ b.status }}{% endif %}</span>
+    </div>
+    {% endfor %}
+    {% if bubbles.is_empty() %}<p class="muted center">No messages yet.</p>{% endif %}
+  </div>
+  {% if queued > 0 %}<p class="muted small">{{ queued }} message{% if queued != 1 %}s{% endif %} waiting. Spectra retries every few minutes while it's running. <a href="/messages/{{ persona }}">Refresh</a></p>{% endif %}
+  {% if can_send %}
+  <form method="post" action="/messages/{{ persona }}" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <textarea name="text" rows="3" maxlength="16000" placeholder="Write a message" required aria-label="Message"></textarea>
+    <button class="btn" type="submit">Send encrypted</button>
+  </form>
+  {% else %}
+  <p class="muted">You can send messages once you've connected to this peer at least once, which is how Spectra learns their encryption key. Press <b>Check</b> on the <a href="/peers">Peers</a> page.</p>
+  {% endif %}
+</section>
+{% endblock %}

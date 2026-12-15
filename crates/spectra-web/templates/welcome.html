@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Welcome · Spectra{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Welcome to Spectra</h1>
+  <p class="lede">Spectra keeps your image collection on this computer. Nothing leaves it unless you choose to share it. The four choices below start on the most private option, and you can change any of them later in Settings.</p>
+  <form method="post" action="/welcome" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if unprotected %}
+    <fieldset>
+      <legend>Protect your keys</legend>
+      <p>Your persona keys are your identity, and they unlock your messages. A passphrase encrypts them on disk, so someone who copies your files or steals this computer can't become you. You'll type it each time Spectra starts. <b>There's no reset:</b> if you forget it, your personas and messages are gone.</p>
+      <label>Passphrase <input type="password" name="passphrase" autocomplete="new-password" minlength="10" placeholder="At least 10 characters. Four random words work well"></label>
+      <label>Type it again <input type="password" name="confirm" autocomplete="new-password"></label>
+      <label class="opt"><input type="checkbox" name="skip_passphrase" value="on"> <span>I'll set one later in Settings (not recommended)</span></label>
+    </fieldset>
+    {% endif %}
+    {% include "choices.html" %}
+    <fieldset>
+      <legend>Finding people</legend>
+      <p>Spectra finds public Spectra nodes in I2P's own address books, the same lists your I2P router uses to turn names like <code>reg.i2p</code> into addresses. It looks for names like <code>spectra-….i2p</code> and asks each one whether it really runs Spectra.</p>
+      <label class="opt"><input type="checkbox" name="address_books" value="on" checked> <span><b>Read the reg.i2p address book.</b> Spectra reads it through a throwaway I2P address, so the registrar doesn't learn who you are.</span></label>
+      <p class="muted small">You can add other address books, or take this one away, in Settings.</p>
+    </fieldset>
+    <button class="btn big" type="submit">Start using Spectra</button>
+  </form>
+</section>
+{% endblock %}

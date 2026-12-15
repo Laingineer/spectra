@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Boards · Spectra{% endblock %}
+{% block content %}
+<div class="head-row">
+  <h1>Boards</h1>
+  <form method="post" action="/boards" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="title" placeholder="New board name" required aria-label="New board name">
+    <button class="btn" type="submit">Create</button>
+  </form>
+</div>
+{% if boards.is_empty() %}
+<p class="muted">No boards yet. Create one above, or save an image to a new board from its page.</p>
+{% else %}
+<div class="boards">
+{% for b in boards %}
+  <a class="board-card" href="/b/{{ b.id }}">
+    <div class="covers">
+      {% for c in b.covers %}<img src="/preview/{{ c }}" alt="" loading="lazy">{% endfor %}
+    </div>
+    <b>{{ b.title }}</b>
+    <span class="muted">{{ b.item_count }} image{% if b.item_count != 1 %}s{% endif %}</span>
+  </a>
+{% endfor %}
+</div>
+{% if boards.len() > 1 %}
+<details class="card merge">
+  <summary>Merge boards</summary>
+  <form method="post" action="/boards/merge" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset>
+      <legend>Take the images from</legend>
+      {% for b in boards %}
+      <label class="opt"><input type="checkbox" name="from" value="{{ b.id }}"> <span>{{ b.title }} <span class="muted">({{ b.item_count }})</span></span></label>
+      {% endfor %}
+    </fieldset>
+    <label>and put them on
+      <select name="into" required>
+        {% for b in boards %}<option value="{{ b.id }}">{{ b.title }}</option>{% endfor %}
+      </select>
+    </label>
+    <p class="muted small">The ticked boards are deleted afterwards. Their images stay in your library and end up on the board you pick, which keeps its name and sharing setting. An image on several of them appears once.</p>
+    <button class="btn" type="submit">Merge</button>
+  </form>
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}

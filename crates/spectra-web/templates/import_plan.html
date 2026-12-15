@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Choose boards · Import from Pinterest · Spectra{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Import from Pinterest</h1>
+  {% if boards.is_empty() %}
+  <div class="card">
+    <p class="warn">None of those boards could be read, so there's nothing to import.</p>
+    {% if !problems.is_empty() %}<ul class="small">{% for m in problems %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+    <p><a class="btn" href="/import">Back</a></p>
+  </div>
+  {% else %}
+  <form method="post" action="/import/start" class="card stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="via" value="{{ via }}">
+    <p>Found {{ boards.len() }} board{% if boards.len() != 1 %}s{% endif %} with about {{ total }} pins.</p>
+    <fieldset>
+      <legend>Where should the images go?</legend>
+      <label class="opt"><input type="radio" name="mode" value="each" checked> <span><b>Keep Pinterest's boards</b>, one Spectra board each. Rename them below if you like.</span></label>
+      <label class="opt"><input type="radio" name="mode" value="one"> <span><b>Put everything on one board</b> named <input type="text" name="one_name" value="{% if boards.len() == 1 %}{{ boards[0].name }}{% else %}From Pinterest{% endif %}" aria-label="Board name"></span></label>
+      <label class="opt"><input type="radio" name="mode" value="none"> <span><b>No boards.</b> Just add the images to your library.</span></label>
+    </fieldset>
+    <table class="plan">
+      <thead><tr><th>Pinterest board</th><th>Pins</th><th>Import as</th></tr></thead>
+      <tbody>
+      {% for b in boards %}
+      <tr>
+        <td>{{ b.name }}<input type="hidden" name="u{{ loop.index0 }}" value="{{ b.user }}"><input type="hidden" name="s{{ loop.index0 }}" value="{{ b.slug }}"></td>
+        <td>{{ b.pin_count }}</td>
+        <td class="row">
+          <select name="d{{ loop.index0 }}" aria-label="What to do with {{ b.name }}">
+            <option value="board" selected>Board named</option>
+            <option value="none">No board</option>
+            <option value="skip">Skip</option>
+          </select>
+          <input type="text" name="n{{ loop.index0 }}" value="{{ b.name }}" aria-label="New name for {{ b.name }}">
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted small">The per-board names and “No board” are used with the first option. “Skip” works with all three. If a Spectra board with the chosen name already exists, the images are added to it. Pinterest sections become tags either way.</p>
+    {% if !problems.is_empty() %}
+    <details><summary>Couldn't read {{ problems.len() }} board{% if problems.len() != 1 %}s{% endif %}</summary><ul class="small">{% for m in problems %}<li>{{ m }}</li>{% endfor %}</ul></details>
+    {% endif %}
+    <div class="row"><button class="btn big" type="submit">Import</button> <a class="btn ghost" href="/import">Back</a></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

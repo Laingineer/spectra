@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Spectra{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="/"><img class="logo-mark" src="/static/logo.svg" width="32" height="32" alt="">Spectra</a>
+  <form class="search" action="/" method="get" role="search">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search everyone's pins" aria-label="Search">
+  </form>
+  <nav>
+    <a href="/">Discover</a>
+    <a href="/following">Following</a>
+    <a href="/library">Library</a>
+    <a href="/boards">Boards</a>
+    <a href="/peers">Peers</a>
+    <a href="/messages">Messages</a>
+    <a class="btn" href="/upload">Upload</a>
+    <a href="/settings" aria-label="Settings">Settings</a>
+  </nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<div id="loading" class="page-loading" hidden role="status" aria-label="Loading"><img src="/static/loader.svg" width="96" height="96" alt=""><span>Loading…</span></div>
+<div id="toasts" class="toasts" role="status" aria-live="polite">{% block toast %}{% endblock %}</div>
+</body>
+</html>

@@ -1,0 +1,32 @@
+  <div id="pin-{{ c.hash }}" class="pin remote{% if c.nsfw %} nsfw{% endif %}"{% if c.nsfw %} tabindex="0"{% endif %}>
+    <div class="ph-wrap">
+      {% if !c.placeholder.is_empty() %}<img class="ph" src="/ph/{{ c.placeholder }}" width="{{ c.w }}" height="{{ c.h }}" alt="">{% endif %}
+      <img class="real" src="/rp/{{ c.persona }}/{{ c.preview }}" width="{{ c.w }}" height="{{ c.h }}" alt="{{ c.title }}" loading="lazy">
+      {% if c.nsfw %}<span class="nsfw-label">Sensitive · select to show</span>{% else %}<a class="pin-open" href="/peers/{{ c.persona }}/i/{{ c.hash }}" aria-label="Open {% if c.title.is_empty() %}this pin{% else %}{{ c.title }}{% endif %}"></a>{% endif %}
+    </div>
+    <div class="pin-bar">
+      <span class="pin-meta">
+        {% if !c.why.is_empty() %}<span class="pin-why">{{ c.why }}</span>{% endif %}
+        <a class="pin-name" href="/peers/{{ c.persona }}/i/{{ c.hash }}">{% if c.title.is_empty() %}Untitled{% else %}{{ c.title }}{% endif %}</a>
+        <a class="pin-author" href="/peers/{{ c.persona }}">{{ c.author }}{% if !c.board.is_empty() %} · {{ c.board }}{% endif %}</a>
+      </span>
+      {% if c.saved %}
+        <a class="btn small-btn ghost" href="/i/{{ c.hash }}">Saved</a>
+      {% else %}
+      <form method="post" action="/peers/{{ c.persona }}/save" class="inline save-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="hash" value="{{ c.hash }}">
+        <input type="hidden" name="title" value="{{ c.title }}">
+        <input type="hidden" name="tags" value="{{ c.tags }}">
+        <input type="hidden" name="back" value="{{ back }}">
+        <button class="btn small-btn" type="submit">Save</button>
+      </form>
+      {% endif %}
+    </div>
+    <form method="post" action="/nsfw" class="nsfw-toggle">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="hash" value="{{ c.hash }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      {% if c.nsfw %}<input type="hidden" name="on" value="off"><button class="link small" type="submit">Not NSFW</button>{% else %}<input type="hidden" name="on" value="on"><button class="link small" type="submit">Mark NSFW</button>{% endif %}
+    </form>
+  </div>

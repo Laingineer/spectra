@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Messages · Spectra{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Messages</h1>
+  <p class="muted small">Messages are end-to-end encrypted with age (post-quantum keys) and signed by the sender. They're stored encrypted on this computer. Who you talk to, when, and roughly how much is not hidden from the network. <a href="/safety#messages">More</a></p>
+  {% if !contacts.is_empty() %}
+  <form method="get" action="/messages/new" class="row">
+    <select name="peer" aria-label="Choose a peer">
+      {% for c in contacts %}<option value="{{ c.persona }}">{{ c.label }}</option>{% endfor %}
+    </select>
+    <button class="btn" type="submit">New message</button>
+  </form>
+  {% else %}
+  <p class="muted">Add a peer on the <a href="/peers">Peers</a> page to start a conversation. Only friends and known peers can message each other.</p>
+  {% endif %}
+  {% if !convs.is_empty() %}
+  <ul class="results">
+    {% for c in convs %}
+    <li class="ok">
+      <a href="/messages/{{ c.persona }}"><b>{{ c.label }}</b></a>
+      <span>{% if c.unread > 0 %}<span class="badge friend">{{ c.unread }} new</span> {% endif %}{{ c.when }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}
