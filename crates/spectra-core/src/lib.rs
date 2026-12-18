@@ -2,6 +2,10 @@
 //!
 //! Everything here works offline. Networking lives in other crates.
 
+/// The version people see: in `--version`, the console and the web UI.
+/// Cargo's own version (0.1.35-alpha) has to be semver, so this is kept here.
+pub const VERSION: &str = "v0.1.35a";
+
 pub mod catalog;
 pub mod crypto;
 pub mod discovery;

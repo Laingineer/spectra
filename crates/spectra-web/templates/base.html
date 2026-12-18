@@ -29,6 +29,7 @@
 <main>
 {% block content %}{% endblock %}
 </main>
+<footer class="site-foot muted small">Spectra {{ spectra_core::VERSION }}</footer>
 <div id="loading" class="page-loading" hidden role="status" aria-label="Loading"><img src="/static/loader.svg" width="96" height="96" alt=""><span>Loading…</span></div>
 <div id="toasts" class="toasts" role="status" aria-live="polite">{% block toast %}{% endblock %}</div>
 </body>

@@ -331,3 +331,5 @@ a.pin-name:hover { text-decoration: underline; }
 .detail-img .behind-loader { width: 72px; height: 72px; }
 .page-loading img, .page-loading span { position: relative; }
 .page-loading span { background: var(--card); border: 1px solid var(--line); padding: 0.2rem 0.7rem; color: var(--ink); }
+
+.site-foot { padding: 1.5rem 1rem 1rem; text-align: center; }

@@ -8,7 +8,7 @@ use std::sync::Arc;
 #[derive(Parser)]
 #[command(
     name = "spectra",
-    version,
+    version = spectra_core::VERSION,
     about = "Self-hosted, peer-to-peer image curation"
 )]
 struct Args {
@@ -107,6 +107,7 @@ async fn main() -> Result<()> {
         None => default_data_dir()?,
     };
     let node = Arc::new(spectra_core::Spectra::open(&dir)?);
+    println!("Spectra {}", spectra_core::VERSION);
     println!("Library: {}", dir.display());
     println!(
         "Open http://127.0.0.1:{}/ in your browser. Press Ctrl+C to stop.",

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/spectra-core", "crates/spectra-net", "crates/spectra-web", "crates/spectra-import", "crates/spectra"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.35-alpha"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"

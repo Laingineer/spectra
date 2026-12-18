@@ -2679,7 +2679,7 @@ dependencies = [
 
 [[package]]
 name = "spectra"
-version = "0.1.0"
+version = "0.1.35-alpha"
 dependencies = [
  "anyhow",
  "clap",
@@ -2694,7 +2694,7 @@ dependencies = [
 
 [[package]]
 name = "spectra-core"
-version = "0.1.0"
+version = "0.1.35-alpha"
 dependencies = [
  "age",
  "age-core",
@@ -2717,7 +2717,7 @@ dependencies = [
 
 [[package]]
 name = "spectra-import"
-version = "0.1.0"
+version = "0.1.35-alpha"
 dependencies = [
  "anyhow",
  "percent-encoding",
@@ -2732,7 +2732,7 @@ dependencies = [
 
 [[package]]
 name = "spectra-net"
-version = "0.1.0"
+version = "0.1.35-alpha"
 dependencies = [
  "anyhow",
  "base64",
@@ -2750,7 +2750,7 @@ dependencies = [
 
 [[package]]
 name = "spectra-web"
-version = "0.1.0"
+version = "0.1.35-alpha"
 dependencies = [
  "age",
  "anyhow",
