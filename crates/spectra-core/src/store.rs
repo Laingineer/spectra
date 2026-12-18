@@ -103,6 +103,25 @@ impl BlobStore {
         self.path(kind, hash).map(|p| p.exists()).unwrap_or(false)
     }
 
+    /// Every stored object of this kind, by hash.
+    pub fn list(&self, kind: Kind) -> Result<Vec<String>> {
+        let mut out = Vec::new();
+        let base = self.root.join(kind.dir());
+        for a in fs::read_dir(&base)?.flatten() {
+            let Ok(level2) = fs::read_dir(a.path()) else { continue };
+            for b in level2.flatten() {
+                let Ok(files) = fs::read_dir(b.path()) else { continue };
+                for f in files.flatten() {
+                    let name = f.file_name().to_string_lossy().into_owned();
+                    if is_valid_hash(&name) {
+                        out.push(name);
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
     pub fn remove(&self, kind: Kind, hash: &str) -> Result<()> {
         match fs::remove_file(self.path(kind, hash)?) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),

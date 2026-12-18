@@ -140,9 +140,6 @@ fieldset p { margin-top: 0; }
 .results li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 .results li.bad span { color: var(--warn); }
 .results li.ok span { color: var(--muted); }
-.history { padding-left: 1.25rem; }
-.history li { padding: 0.3rem 0; }
-.history li span { margin-left: 0.6rem; }
 
 /* peers */
 .wide { max-width: 860px; }

@@ -4,8 +4,7 @@
 <section class="board-head">
   <h1>{{ board.title }}</h1>
   {% if !board.description.is_empty() %}<p class="lede">{{ board.description }}</p>{% endif %}
-  <p class="muted">{{ board.item_count }} image{% if board.item_count != 1 %}s{% endif %} · {{ board.share.label() }} ·
-    <a href="/b/{{ board.id }}/history">{{ versions }} version{% if versions != 1 %}s{% endif %}</a></p>
+  <p class="muted">{{ board.item_count }} image{% if board.item_count != 1 %}s{% endif %} · {{ board.share.label() }}</p>
   <p><a class="btn" href="/upload?board={{ board.id }}">Upload to this board</a></p>
   <form method="post" action="/b/{{ board.id }}/share" class="share-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">

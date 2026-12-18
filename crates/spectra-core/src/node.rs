@@ -1,7 +1,7 @@
 //! `Spectra` ties the store, catalog and key together into the operations the
 //! UI (and later the network layer) uses.
 
-use crate::catalog::{Board, Catalog, HistoryEntry, ImageRecord, parse_tags};
+use crate::catalog::{Board, Catalog, ImageRecord, parse_tags};
 use crate::manifest::{BoardManifest, MANIFEST_VERSION, ManifestBody, ManifestItem};
 use crate::settings::Settings;
 use crate::share::{MessageRecord, MessageState, PeerRecord, Share, Trust};
@@ -76,55 +76,6 @@ pub struct Spectra {
     store: BlobStore,
     catalog: Mutex<Catalog>,
     keys: identity::Keyring,
-    /// Boards whose new versions are held back while many images go in
-    /// (see [`Spectra::hold_board`]): board id to (holders, changed).
-    held: Mutex<std::collections::HashMap<String, (usize, bool)>>,
-}
-
-/// While alive, changes to a board are not recorded as new versions one by
-/// one; one version is recorded when the last hold ends. See
-/// [`Spectra::hold_board`].
-pub struct BoardHold<'a> {
-    node: &'a Spectra,
-    board: String,
-}
-
-impl BoardHold<'_> {
-    /// Record a version now if the board changed, and keep holding.
-    pub fn flush(&self) -> Result<()> {
-        let changed = {
-            let mut held = self.node.held.lock().unwrap_or_else(|e| e.into_inner());
-            match held.get_mut(&self.board) {
-                Some(e) => std::mem::take(&mut e.1),
-                None => false,
-            }
-        };
-        if changed {
-            self.node.commit_board_now(&self.board)?;
-        }
-        Ok(())
-    }
-}
-
-impl Drop for BoardHold<'_> {
-    fn drop(&mut self) {
-        let changed = {
-            let mut held = self.node.held.lock().unwrap_or_else(|e| e.into_inner());
-            match held.get_mut(&self.board) {
-                Some(e) if e.0 > 1 => {
-                    e.0 -= 1;
-                    false
-                }
-                Some(_) => held.remove(&self.board).is_some_and(|e| e.1),
-                None => false,
-            }
-        };
-        if changed && let Err(e) = self.node.commit_board_now(&self.board) {
-            // The images are saved either way; the next change to the
-            // board records a version that includes them.
-            eprintln!("recording board {}: {e:#}", self.board);
-        }
-    }
 }
 
 impl Spectra {
@@ -145,13 +96,19 @@ impl Spectra {
                 .unwrap_or_default();
             catalog.set_placeholder(&hash, &ph)?;
         }
-        Ok(Self {
+        let had_history = catalog.has_board_history()?;
+        let node = Self {
             root: root.to_path_buf(),
             store,
             catalog: Mutex::new(catalog),
             keys,
-            held: Mutex::new(Default::default()),
-        })
+        };
+        if had_history {
+            // Once, for libraries from before boards stopped keeping history.
+            node.drop_old_board_versions()?;
+            node.db().drop_board_history()?;
+        }
+        Ok(node)
     }
 
     pub fn data_dir(&self) -> &Path {
@@ -378,24 +335,18 @@ impl Spectra {
     }
 
     pub fn update_image(&self, hash: &str, title: &str, note: &str, tags: &str) -> Result<()> {
-        let boards = {
+        {
             let mut db = self.db();
             if db.get_image(hash)?.is_none() {
                 bail!("no such image");
             }
             db.set_image_meta(hash, title.trim(), note.trim(), &parse_tags(tags))?;
-            db.boards_containing(hash)?
-        };
-        self.auto_nsfw(hash, &parse_tags(tags))?;
-        // Tags and notes are part of each board's manifest, so record new versions.
-        for b in boards {
-            self.commit_board(&b)?;
         }
+        self.auto_nsfw(hash, &parse_tags(tags))?;
         Ok(())
     }
 
-    /// Delete an image everywhere. Old board versions keep its hash, like Git
-    /// history, but the bytes are removed from this node.
+    /// Delete an image everywhere.
     pub fn delete_image(&self, hash: &str) -> Result<()> {
         let Some(img) = self.image(hash)? else {
             bail!("no such image")
@@ -403,7 +354,6 @@ impl Spectra {
         let boards = self.db().boards_containing(hash)?;
         for b in &boards {
             self.db().remove_from_board(b, hash)?;
-            self.commit_board(b)?;
         }
         self.db().delete_image(hash)?;
         self.store.remove(Kind::Blob, &img.hash)?;
@@ -421,7 +371,6 @@ impl Spectra {
         let id = uuid::Uuid::new_v4().to_string();
         self.db()
             .create_board(&id, title, description.trim(), now_secs())?;
-        self.commit_board(&id)?;
         Ok(id)
     }
 
@@ -431,15 +380,14 @@ impl Spectra {
         }
         self.db()
             .update_board(id, title.trim(), description.trim())?;
-        self.commit_board(id)?;
         Ok(())
     }
 
     pub fn delete_board(&self, id: &str) -> Result<()> {
-        let history = self.db().history(id)?;
+        let published = self.db().published_heads(Some(id))?;
         self.db().delete_board(id)?;
-        for h in history {
-            self.store.remove(Kind::Manifest, &h.manifest)?;
+        for m in published {
+            self.store.remove(Kind::Manifest, &m)?;
         }
         Ok(())
     }
@@ -489,9 +437,6 @@ impl Spectra {
             }
             added
         };
-        if added > 0 {
-            self.commit_board(target)?;
-        }
         for s in sources {
             self.delete_board(s)?;
         }
@@ -499,31 +444,20 @@ impl Spectra {
     }
 
     pub fn add_to_board(&self, board: &str, image: &str) -> Result<()> {
-        let changed = {
-            let mut db = self.db();
-            if db.board(board)?.is_none() {
-                bail!("no such board");
-            }
-            if db.get_image(image)?.is_none() {
-                bail!("no such image");
-            }
-            db.add_to_board(board, image, now_secs())?
-        };
-        if changed {
-            self.commit_board(board)?;
+        let mut db = self.db();
+        if db.board(board)?.is_none() {
+            bail!("no such board");
         }
+        if db.get_image(image)?.is_none() {
+            bail!("no such image");
+        }
+        db.add_to_board(board, image, now_secs())?;
         Ok(())
     }
 
     pub fn remove_from_board(&self, board: &str, image: &str) -> Result<()> {
-        if self.db().remove_from_board(board, image)? {
-            self.commit_board(board)?;
-        }
+        self.db().remove_from_board(board, image)?;
         Ok(())
-    }
-
-    pub fn history(&self, board: &str) -> Result<Vec<HistoryEntry>> {
-        self.db().history(board)
     }
 
     pub fn manifest(&self, hash: &str) -> Result<Option<BoardManifest>> {
@@ -533,13 +467,14 @@ impl Spectra {
         }
     }
 
-    /// Build the signed manifest for a board's current state, chained onto
-    /// `parent`. Returns None if the parent already describes this state.
+    /// Build the signed manifest for a board's current state. Returns None
+    /// if `previous` already describes this state. Manifests no longer
+    /// point at earlier versions: only the current one is kept.
     fn build_manifest(
         &self,
         id: &str,
         key: &SigningKey,
-        parent: Option<String>,
+        previous: Option<&str>,
     ) -> Result<Option<BoardManifest>> {
         let settings = self.settings()?;
         let (board, items) = {
@@ -565,7 +500,7 @@ impl Spectra {
             })
             .collect();
 
-        if let Some(head) = &parent
+        if let Some(head) = previous
             && let Some(prev) = self.manifest(head).ok().flatten()
             && prev.body.title == board.title
             && prev.body.description == board.description
@@ -577,7 +512,7 @@ impl Spectra {
         let body = ManifestBody {
             version: MANIFEST_VERSION,
             board_id: board.id.clone(),
-            parent,
+            parent: None,
             author: key.verifying_key().to_bytes(),
             created_at: settings.timestamp_precision.apply(now_secs()),
             title: board.title.clone(),
@@ -587,67 +522,38 @@ impl Spectra {
         Ok(Some(BoardManifest::sign(body, key)?))
     }
 
-    /// Record the board's current state in its local history (signed with
-    /// the local key, never shared). Does nothing if nothing changed.
-    /// Hold back new versions of a board while adding many images to it.
-    /// Each change otherwise records a whole new signed manifest, which for
-    /// a big board is slow and fills the disk with near-identical versions.
-    pub fn hold_board(&self, id: &str) -> BoardHold<'_> {
-        self.held
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .entry(id.to_string())
-            .or_insert((0, false))
-            .0 += 1;
-        BoardHold {
-            node: self,
-            board: id.to_string(),
-        }
-    }
-
-    fn commit_board(&self, id: &str) -> Result<Option<String>> {
-        if let Some(e) = self
-            .held
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get_mut(id)
-        {
-            e.1 = true;
-            return Ok(None);
-        }
-        self.commit_board_now(id)
-    }
-
-    fn commit_board_now(&self, id: &str) -> Result<Option<String>> {
-        let head = self.db().board(id)?.and_then(|b| b.head);
-        let local = self.keys.get("local")?;
-        let Some(manifest) = self.build_manifest(id, &local, head)? else {
-            return Ok(None);
-        };
-        let hash = self.store.put(Kind::Manifest, &manifest.encode()?)?;
-        self.db().record_commit(
-            id,
-            &hash,
-            manifest.body.created_at,
-            manifest.body.items.len() as u32,
-        )?;
-        Ok(Some(hash))
-    }
-
-    /// The manifest a network persona publishes for a shared board. Each
-    /// persona keeps its own chain, so personas can't be linked through a
-    /// shared history. Re-signed only when the board changed.
+    /// The manifest a network persona publishes for a shared board, signed
+    /// by that persona so personas can't be linked. Re-signed only when the
+    /// board changed; the version it replaces is deleted.
     pub fn publish_board(&self, id: &str, persona: &SigningKey) -> Result<String> {
         let pk = hex::encode(persona.verifying_key().to_bytes());
-        let parent = self.db().published_head(id, &pk)?;
-        match self.build_manifest(id, persona, parent.clone())? {
+        let previous = self.db().published_head(id, &pk)?;
+        match self.build_manifest(id, persona, previous.as_deref())? {
             Some(manifest) => {
                 let hash = self.store.put(Kind::Manifest, &manifest.encode()?)?;
                 self.db().set_published_head(id, &pk, &hash)?;
+                if let Some(old) = previous.filter(|o| *o != hash) {
+                    self.store.remove(Kind::Manifest, &old)?;
+                }
                 Ok(hash)
             }
-            None => parent.context("unchanged board without a published head"),
+            None => previous.context("unchanged board without a published head"),
         }
+    }
+
+    /// Delete saved board versions other than the current published ones.
+    /// Older Spectra kept every version of every board, like Git history.
+    fn drop_old_board_versions(&self) -> Result<usize> {
+        let keep: std::collections::HashSet<String> =
+            self.db().published_heads(None)?.into_iter().collect();
+        let mut removed = 0;
+        for hash in self.store.list(Kind::Manifest)? {
+            if !keep.contains(&hash) {
+                self.store.remove(Kind::Manifest, &hash)?;
+                removed += 1;
+            }
+        }
+        Ok(removed)
     }
 
     // ---------- personas, sharing, peers ----------

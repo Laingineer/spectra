@@ -95,7 +95,6 @@ pub fn router(state: AppState) -> Router {
         .route("/b/{id}", get(pages::board))
         .route("/b/{id}/edit", post(pages::board_edit))
         .route("/b/{id}/delete", post(pages::board_delete))
-        .route("/b/{id}/history", get(pages::board_history))
         .route("/blob/{hash}", get(pages::blob))
         .route("/preview/{hash}", get(pages::preview))
         .route("/i/{hash}/share", post(pages::image_share))

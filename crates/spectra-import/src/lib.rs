@@ -243,8 +243,6 @@ async fn import_feed(
     seen: &mut std::collections::HashSet<String>,
     progress: &Shared,
 ) -> Result<()> {
-    // One new board version per page of pins, not two per pin.
-    let hold = (!board_id.is_empty()).then(|| node.hold_board(board_id));
     let mut bookmarks: Vec<String> = Vec::new();
     let mut empty_in_a_row = 0;
     let mut stale_in_a_row = 0;
@@ -279,11 +277,6 @@ async fn import_feed(
                 node, client, &fresh, tag, board_id, board_name, idx, progress,
             )
             .await;
-            if let Some(h) = &hold
-                && let Err(e) = h.flush()
-            {
-                problem(progress, format!("“{board_name}”: {e:#}"));
-            }
         }
         let before = bookmarks.len();
         for b in returned {

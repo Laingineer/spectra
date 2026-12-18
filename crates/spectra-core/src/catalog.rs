@@ -42,13 +42,6 @@ pub struct Board {
     pub covers: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HistoryEntry {
-    pub manifest: String,
-    pub created_at: i64,
-    pub item_count: u32,
-}
-
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS images (
     hash TEXT PRIMARY KEY,
@@ -83,13 +76,6 @@ CREATE TABLE IF NOT EXISTS board_items (
     image TEXT NOT NULL REFERENCES images(hash) ON DELETE CASCADE,
     added_at INTEGER NOT NULL,
     PRIMARY KEY (board, image)
-);
-CREATE TABLE IF NOT EXISTS board_history (
-    board TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
-    manifest TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    item_count INTEGER NOT NULL,
-    seq INTEGER PRIMARY KEY AUTOINCREMENT
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS peers (
@@ -541,39 +527,18 @@ impl Catalog {
             .collect::<Result<_, _>>()?)
     }
 
-    pub fn record_commit(
-        &mut self,
-        board: &str,
-        manifest: &str,
-        created_at: i64,
-        item_count: u32,
-    ) -> Result<()> {
-        let tx = self.conn.transaction()?;
-        tx.execute(
-            "UPDATE boards SET head = ?2 WHERE id = ?1",
-            params![board, manifest],
-        )?;
-        tx.execute(
-            "INSERT INTO board_history (board, manifest, created_at, item_count) VALUES (?1, ?2, ?3, ?4)",
-            params![board, manifest, created_at, item_count],
-        )?;
-        tx.commit()?;
-        Ok(())
+    /// Left by versions that kept every board version, like Git history.
+    pub fn has_board_history(&self) -> Result<bool> {
+        Ok(self
+            .conn
+            .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'board_history'")?
+            .exists([])?)
     }
 
-    pub fn history(&self, board: &str) -> Result<Vec<HistoryEntry>> {
-        let mut st = self.conn.prepare(
-            "SELECT manifest, created_at, item_count FROM board_history WHERE board = ?1 ORDER BY seq DESC",
-        )?;
-        Ok(st
-            .query_map([board], |r| {
-                Ok(HistoryEntry {
-                    manifest: r.get(0)?,
-                    created_at: r.get(1)?,
-                    item_count: r.get(2)?,
-                })
-            })?
-            .collect::<Result<_, _>>()?)
+    pub fn drop_board_history(&mut self) -> Result<()> {
+        self.conn
+            .execute_batch("DROP TABLE IF EXISTS board_history; UPDATE boards SET head = NULL;")?;
+        Ok(())
     }
 
     /// Images saved before placeholders existed: (hash, preview hash).
@@ -662,6 +627,16 @@ impl Catalog {
                 WHERE bi.image = i.hash AND b.share IN (?2, ?3)))",
             )?
             .exists(params![preview, s[0], s[1]])?)
+    }
+
+    /// Current published manifests, of one board or of all.
+    pub fn published_heads(&self, board: Option<&str>) -> Result<Vec<String>> {
+        let mut st = self
+            .conn
+            .prepare("SELECT head FROM published WHERE ?1 IS NULL OR board = ?1")?;
+        Ok(st
+            .query_map([board], |r| r.get(0))?
+            .collect::<Result<_, _>>()?)
     }
 
     pub fn published_head(&self, board: &str, persona: &str) -> Result<Option<String>> {

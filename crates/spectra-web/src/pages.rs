@@ -718,7 +718,6 @@ struct BoardPage {
     csrf: String,
     board: Board,
     cards: Vec<Card>,
-    versions: usize,
 }
 
 pub async fn board(State(st): State<AppState>, Path(id): Path<String>) -> R {
@@ -728,7 +727,6 @@ pub async fn board(State(st): State<AppState>, Path(id): Path<String>) -> R {
         q: String::new(),
         csrf: st.csrf.to_string(),
         cards: cards(&imgs),
-        versions: st.node.history(&id)?.len(),
         board,
     })
 }
@@ -755,41 +753,6 @@ pub async fn board_delete(
     check_csrf(&st, &f.csrf)?;
     st.node.delete_board(&id)?;
     to("/boards")
-}
-
-struct HistoryLine {
-    manifest: String,
-    short: String,
-    time: String,
-    count: u32,
-}
-
-#[derive(Template)]
-#[template(path = "history.html")]
-struct HistoryPage {
-    q: String,
-    board: Board,
-    lines: Vec<HistoryLine>,
-}
-
-pub async fn board_history(State(st): State<AppState>, Path(id): Path<String>) -> R {
-    let board = st.node.board(&id)?.ok_or_else(AppError::not_found)?;
-    let lines = st
-        .node
-        .history(&id)?
-        .into_iter()
-        .map(|h| HistoryLine {
-            short: h.manifest[..12].to_string(),
-            manifest: h.manifest,
-            time: human_time(h.created_at),
-            count: h.item_count,
-        })
-        .collect();
-    page(HistoryPage {
-        q: String::new(),
-        board,
-        lines,
-    })
 }
 
 // ---------- files ----------

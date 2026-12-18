@@ -1,6 +1,7 @@
-//! Signed, immutable board manifests: Spectra's equivalent of Git commits.
+//! Signed board manifests: what a peer downloads to see a shared board and
+//! check that it is genuine.
 //!
-//! Each change to a board produces a new manifest that points at its parent.
+//! Only the current manifest of each board is kept; a change replaces it.
 //! The manifest id is the SHA-256 of its canonical CBOR encoding.
 
 use anyhow::{Result, bail};
@@ -30,6 +31,8 @@ pub struct ManifestItem {
 pub struct ManifestBody {
     pub version: u32,
     pub board_id: String,
+    /// Always None now. Older versions chained manifests like Git commits;
+    /// the field stays so their manifests still decode.
     pub parent: Option<String>,
     pub author: [u8; 32],
     pub created_at: i64,

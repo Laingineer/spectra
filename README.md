@@ -13,7 +13,7 @@ Self-hosted, peer-to-peer image curation over **I2P**. Open Spectra and you land
 - **Merge boards** from the Boards page: tick the boards to merge and the one to keep.
 - **Import from Pinterest.** Paste your Pinterest profile link (every public board) or board links on the Import page. Before importing you choose where each board goes: a Spectra board (same name or renamed), one board for everything, or straight into the library with no board. Images come over full size, with titles, descriptions and source links; images start private. Choose a direct connection or your I2P router's HTTP proxy. This is Spectra's only clearnet connection, and it uses the same JSON endpoints as Pinterest's website, so a Pinterest change can break it.
 - **Reused connections.** Opening an I2P stream takes seconds, so sessions to each node are pooled and reused.
-- Also: metadata stripping, SHA-256 content addressing, full-text search, boards as signed version chains, per-board and per-image sharing (private by default), resumable downloads with every 256 KiB chunk verified, age post-quantum messaging, passphrase-protected keys.
+- Also: metadata stripping, SHA-256 content addressing, full-text search, boards shared as signed manifests (only the current version is kept), per-board and per-image sharing (private by default), resumable downloads with every 256 KiB chunk verified, age post-quantum messaging, passphrase-protected keys.
 
 Not yet: LAN sharing and an Android build. Address books and name registration haven't been tried against a real router or registrar yet.
 
