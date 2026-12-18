@@ -18,15 +18,14 @@ const USER_AGENT: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0";
 const PAGE_SIZE: u32 = 50;
 const MAX_IMAGE: usize = 60 * 1024 * 1024;
-/// The I2P router's HTTP proxy (both i2pd and Java I2P).
-pub const I2P_HTTP_PROXY_PORT: u16 = 4444;
 
 /// How to reach Pinterest.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Via {
     Direct,
-    /// Through the I2P router's HTTP proxy and an outproxy.
-    I2pProxy(u16),
+    /// Through the I2P router's HTTP proxy (`host:port`; 127.0.0.1:4444
+    /// for both i2pd and Java I2P) and an outproxy.
+    I2pProxy(String),
 }
 
 /// What the user pasted.
@@ -175,8 +174,8 @@ impl Pinterest {
                     a.stop()
                 }
             }));
-        if let Via::I2pProxy(port) = via {
-            b = b.proxy(reqwest::Proxy::all(format!("http://127.0.0.1:{port}"))?);
+        if let Via::I2pProxy(addr) = via {
+            b = b.proxy(reqwest::Proxy::all(format!("http://{addr}"))?);
         }
         Ok(Pinterest {
             http: b.build()?,

@@ -76,7 +76,12 @@ pub struct I2pView {
     pub locked: bool,
     /// Why it is offline, if it is.
     pub problem: String,
-    pub sam_port: u16,
+    /// The SAM bridge, `host:port`.
+    pub sam_address: String,
+    /// Is it on another computer?
+    pub remote: bool,
+    /// Given with `--sam`, so Settings can't change it.
+    pub pinned: bool,
 }
 
 pub fn i2p_view(net: &spectra_net::Net) -> I2pView {
@@ -90,7 +95,9 @@ pub fn i2p_view(net: &spectra_net::Net) -> I2pView {
             LinkState::Offline(why) => why,
             _ => String::new(),
         },
-        sam_port: net.sam_port,
+        remote: !spectra_core::is_loopback(&net.sam_address()),
+        sam_address: net.sam_address(),
+        pinned: net.sam_address_pinned(),
     }
 }
 

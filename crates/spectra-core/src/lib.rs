@@ -22,7 +22,10 @@ pub use discovery::{AddressBook, NsfwSubscription};
 pub use feed::{FeedItem, NsfwMode};
 pub use node::{ClearWhat, FeedView, FeedViewQuery, ImportOutcome, Spectra};
 pub use rank::{Reason, Sort, Taste};
-pub use settings::{PersonaMode, Settings, TimestampPrecision};
+pub use settings::{
+    DEFAULT_HTTP_PROXY, DEFAULT_SAM_ADDRESS, PersonaMode, Settings, TimestampPrecision,
+    is_loopback, parse_host_port,
+};
 pub use share::{MessageRecord, MessageState, PeerRecord, Share, Trust, clean_name, word_name};
 pub use store::{is_valid_hash, sha256_hex};
 pub use upkeep::{Blocked, CacheStats, Cleared};

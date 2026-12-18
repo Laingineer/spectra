@@ -22,10 +22,20 @@ struct Args {
     #[arg(long, default_value_t = 7878)]
     port: u16,
 
-    /// Port of your I2P router's SAM bridge. Defaults to the one in
-    /// Settings (7656).
-    #[arg(long)]
+    /// Your I2P router's SAM bridge, as host:port, for a router on
+    /// another computer in your LAN (e.g. 192.168.1.20:7656). Defaults to
+    /// the one in Settings (127.0.0.1:7656). While given, Settings can't
+    /// change it.
+    #[arg(long, value_name = "HOST:PORT", value_parser = parse_addr)]
+    sam: Option<String>,
+
+    /// Port of a SAM bridge on this computer (same as --sam 127.0.0.1:PORT).
+    #[arg(long, conflicts_with = "sam")]
     sam_port: Option<u16>,
+}
+
+fn parse_addr(s: &str) -> Result<String, String> {
+    spectra_core::parse_host_port(s)
 }
 
 /// Name of the data folder that sits next to the program.
@@ -84,7 +94,9 @@ fn writable(dir: &std::path::Path) -> bool {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // No colour codes: the Windows console (cmd) shows them as garbage.
     tracing_subscriber::fmt()
+        .with_ansi(false)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
@@ -103,7 +115,7 @@ async fn main() -> Result<()> {
     let net = spectra_net::Net::start(
         node,
         spectra_net::NetConfig {
-            sam_port: args.sam_port,
+            sam_address: args.sam.or(args.sam_port.map(|p| format!("127.0.0.1:{p}"))),
             maintenance: true,
         },
     )
@@ -114,8 +126,8 @@ async fn main() -> Result<()> {
         );
     } else {
         println!(
-            "Connecting to your I2P router (SAM port {}). Your address appears on the Peers page once tunnels are up.",
-            net.sam_port
+            "Connecting to your I2P router (SAM bridge at {}). Your address appears on the Peers page once tunnels are up.",
+            net.sam_address()
         );
     }
     spectra_web::serve(net, args.port).await

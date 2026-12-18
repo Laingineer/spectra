@@ -37,7 +37,7 @@
     <fieldset>
       <legend>Connection</legend>
       <label class="opt"><input type="radio" name="via" value="direct" checked> <span><b>Directly</b> (fastest). Pinterest sees your IP address, as it does when you use Pinterest.</span></label>
-      <label class="opt"><input type="radio" name="via" value="i2p"> <span><b>Through I2P</b>, using your router's HTTP proxy (port {{ proxy_port }}) and its outproxy. Pinterest doesn't see your IP address. Slower, and fails if your router has no outproxy or Pinterest blocks it.</span></label>
+      <label class="opt"><input type="radio" name="via" value="i2p"> <span><b>Through I2P</b>, using your router's HTTP proxy ({{ proxy }}, change it in Settings) and its outproxy. Pinterest doesn't see your IP address. Slower, and fails if your router has no outproxy or Pinterest blocks it.</span></label>
     </fieldset>
     <button class="btn big" type="submit">Next: choose boards</button>
     <p class="muted small">Secret boards can't be imported this way: make a board public for a moment, import it, then make it secret again. Spectra reads boards the way Pinterest's website does, so a Pinterest change can break this until Spectra is updated.</p>

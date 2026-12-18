@@ -43,8 +43,8 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Conn for T {}
 pub type BoxConn = Box<dyn Conn>;
 
 pub struct NetConfig {
-    /// Use this SAM port instead of the one in Settings.
-    pub sam_port: Option<u16>,
+    /// Use this SAM bridge (`host:port`) instead of the one in Settings.
+    pub sam_address: Option<String>,
     /// Run background pings and peer exchange.
     pub maintenance: bool,
 }
@@ -52,7 +52,7 @@ pub struct NetConfig {
 impl Default for NetConfig {
     fn default() -> Self {
         Self {
-            sam_port: None,
+            sam_address: None,
             maintenance: true,
         }
     }
@@ -73,7 +73,13 @@ pub enum LinkState {
 pub struct Net {
     pub node: Arc<Spectra>,
     pub network: &'static str,
-    pub sam_port: u16,
+    /// The SAM bridge in use, `host:port`.
+    sam_address: RwLock<String>,
+    /// Set from the command line, so Settings can't change it.
+    sam_address_pinned: bool,
+    /// Ends the current I2P session so the supervisor reconnects (the
+    /// router address changed).
+    reconnect: tokio::sync::Notify,
     sam: RwLock<Option<Arc<Sam>>>,
     /// A second session with a throwaway destination, for talking to
     /// strangers without showing them this node's address: reading
@@ -99,11 +105,14 @@ pub struct Net {
 impl Net {
     pub async fn start(node: Arc<Spectra>, cfg: NetConfig) -> Arc<Net> {
         let settings = node.settings().unwrap_or_default();
-        let sam_port = cfg.sam_port.unwrap_or(settings.sam_port);
+        let sam_address_pinned = cfg.sam_address.is_some();
+        let sam_address = cfg.sam_address.unwrap_or(settings.sam_address);
         let net = Arc::new(Net {
             node,
             network: I2P,
-            sam_port,
+            sam_address: RwLock::new(sam_address),
+            sam_address_pinned,
+            reconnect: tokio::sync::Notify::new(),
             sam: RwLock::new(None),
             scout: RwLock::new(None),
             state: Mutex::new(LinkState::Starting),
@@ -124,6 +133,33 @@ impl Net {
             tokio::spawn(feed::feed_loop(net.clone()));
         }
         net
+    }
+
+    /// The I2P router's SAM bridge, `host:port`.
+    pub fn sam_address(&self) -> String {
+        self.sam_address.read().unwrap().clone()
+    }
+
+    /// Was the router address given on the command line (`--sam`)? Then
+    /// Settings shows it but can't change it.
+    pub fn sam_address_pinned(&self) -> bool {
+        self.sam_address_pinned
+    }
+
+    /// Use another router. Drops the current session and reconnects.
+    pub fn set_sam_address(&self, addr: &str) {
+        if self.sam_address_pinned {
+            return;
+        }
+        {
+            let mut cur = self.sam_address.write().unwrap();
+            if *cur == addr {
+                return;
+            }
+            *cur = addr.to_string();
+        }
+        tracing::info!("I2P router address changed to {addr}; reconnecting");
+        self.reconnect.notify_one();
     }
 
     pub fn link_state(&self) -> LinkState {
@@ -705,9 +741,20 @@ async fn i2p_supervisor(net: Arc<Net>) {
                     Ok(s) => *net.scout.write().unwrap() = Some(s),
                     Err(e) => tracing::warn!("I2P discovery session: {e:#}"),
                 }
-                sam.closed().await;
+                let switched = tokio::select! {
+                    _ = sam.closed() => false,
+                    _ = net.reconnect.notified() => true,
+                };
                 *net.sam.write().unwrap() = None;
-                *net.scout.write().unwrap() = None;
+                let scout = net.scout.write().unwrap().take();
+                if switched {
+                    sam.close();
+                    if let Some(s) = scout {
+                        s.close();
+                    }
+                    backoff = Duration::from_secs(5);
+                    continue;
+                }
                 tracing::warn!("the I2P router ended the session; reconnecting");
                 net.set_state(LinkState::Offline(
                     "the I2P router stopped or restarted; reconnecting".into(),
@@ -718,8 +765,16 @@ async fn i2p_supervisor(net: Arc<Net>) {
                 net.set_state(LinkState::Offline(format!("{e:#}")));
             }
         }
-        tokio::time::sleep(backoff).await;
-        backoff = (backoff * 2).min(Duration::from_secs(120));
+        // Wait, but try a new router address straight away.
+        let switched = tokio::select! {
+            _ = tokio::time::sleep(backoff) => false,
+            _ = net.reconnect.notified() => true,
+        };
+        backoff = if switched {
+            Duration::from_secs(5)
+        } else {
+            (backoff * 2).min(Duration::from_secs(120))
+        };
     }
 }
 
@@ -727,14 +782,14 @@ async fn open_session(net: &Net) -> Result<Arc<Sam>> {
     let (public, private) = match net.node.i2p_destination(net.network)? {
         Some(d) => d,
         None => {
-            let (p, k) = sam::generate_destination(net.sam_port).await?;
+            let (p, k) = sam::generate_destination(&net.sam_address()).await?;
             net.node.set_i2p_destination(net.network, &p, &k)?;
             (p, k)
         }
     };
     let hops = net.node.settings()?.tunnel_hops;
     Sam::create(
-        net.sam_port,
+        &net.sam_address(),
         &public,
         &private,
         &TunnelOptions {
@@ -748,10 +803,10 @@ async fn open_session(net: &Net) -> Result<Arc<Sam>> {
 /// A session with a brand-new destination each time, never saved. Nothing
 /// links it to this node's own address.
 async fn open_scout(net: &Net) -> Result<Arc<Sam>> {
-    let (public, private) = sam::generate_destination(net.sam_port).await?;
+    let (public, private) = sam::generate_destination(&net.sam_address()).await?;
     let hops = net.node.settings()?.tunnel_hops;
     Sam::create(
-        net.sam_port,
+        &net.sam_address(),
         &public,
         &private,
         &TunnelOptions { hops, quantity: 2 },

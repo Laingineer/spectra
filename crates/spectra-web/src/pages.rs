@@ -162,6 +162,29 @@ pub struct SettingsForm {
     hops: String,
     #[serde(default)]
     display_name: String,
+    /// The router's SAM bridge, `host:port`. Missing = keep.
+    #[serde(default)]
+    sam_address: String,
+    /// The router's HTTP proxy, `host:port`. Missing = keep.
+    #[serde(default)]
+    http_proxy: String,
+}
+
+/// Check the router addresses before anything is saved.
+fn check_addresses(f: &SettingsForm) -> Result<(), AppError> {
+    for (v, what) in [
+        (&f.sam_address, "I2P router (SAM) address"),
+        (&f.http_proxy, "HTTP proxy address"),
+    ] {
+        if !v.trim().is_empty() {
+            spectra_core::parse_host_port(v).map_err(|e| {
+                AppError::bad(format!(
+                    "The {what} isn't right: {e}. Go back and try again."
+                ))
+            })?;
+        }
+    }
+    Ok(())
 }
 
 fn apply_form(s: &mut Settings, f: &SettingsForm) {
@@ -182,6 +205,12 @@ fn apply_form(s: &mut Settings, f: &SettingsForm) {
     if let Ok(h) = f.hops.parse::<u8>() {
         s.tunnel_hops = h.min(3);
     }
+    if let Ok(a) = spectra_core::parse_host_port(&f.sam_address) {
+        s.sam_address = a;
+    }
+    if let Ok(a) = spectra_core::parse_host_port(&f.http_proxy) {
+        s.http_proxy = a;
+    }
 }
 
 struct SettingsView {
@@ -192,6 +221,8 @@ struct SettingsView {
     announce: bool,
     hops: u8,
     display_name: String,
+    sam_address: String,
+    http_proxy: String,
 }
 
 impl From<&Settings> for SettingsView {
@@ -208,6 +239,8 @@ impl From<&Settings> for SettingsView {
             announce: s.announce_me,
             hops: s.tunnel_hops,
             display_name: s.display_name.clone(),
+            sam_address: s.sam_address.clone(),
+            http_proxy: s.http_proxy.clone(),
         }
     }
 }
@@ -234,6 +267,7 @@ pub async fn welcome(State(st): State<AppState>) -> R {
 
 pub async fn welcome_save(State(st): State<AppState>, Form(f): Form<SettingsForm>) -> R {
     check_csrf(&st, &f.csrf)?;
+    check_addresses(&f)?;
     if st.node.protection() == spectra_core::identity::Protection::Unprotected {
         if !f.passphrase.is_empty() {
             if f.passphrase != f.confirm {
@@ -265,6 +299,7 @@ pub async fn welcome_save(State(st): State<AppState>, Form(f): Form<SettingsForm
     apply_form(&mut s, &f);
     s.setup_done = true;
     st.node.save_settings(&s)?;
+    st.net.set_sam_address(&s.sam_address);
     to("/safety?first=true")
 }
 
@@ -351,9 +386,11 @@ pub async fn settings(State(st): State<AppState>, Query(sq): Query<SavedQuery>) 
 
 pub async fn settings_save(State(st): State<AppState>, Form(f): Form<SettingsForm>) -> R {
     check_csrf(&st, &f.csrf)?;
+    check_addresses(&f)?;
     let mut s = st.node.settings()?;
     apply_form(&mut s, &f);
     st.node.save_settings(&s)?;
+    st.net.set_sam_address(&s.sam_address);
     to("/settings?saved=true")
 }
 

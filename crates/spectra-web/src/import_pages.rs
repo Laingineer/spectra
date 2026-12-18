@@ -10,7 +10,6 @@ use axum::Form;
 use axum::extract::State;
 use serde::Deserialize;
 use spectra_import::pinterest::BoardInfo;
-use spectra_import::pinterest::I2P_HTTP_PROXY_PORT;
 use spectra_import::{BoardProgress, Dest, Pinterest, Plan, Progress, Via, parse_target};
 use std::sync::{Arc, Mutex};
 
@@ -21,7 +20,7 @@ struct ImportPage {
     csrf: String,
     progress: Option<Progress>,
     boards: Vec<BoardProgress>,
-    proxy_port: u16,
+    proxy: String,
     busy: bool,
     to_review: usize,
 }
@@ -42,7 +41,7 @@ pub async fn form(State(st): State<AppState>) -> R {
             .map(|p| p.boards.clone())
             .unwrap_or_default(),
         progress,
-        proxy_port: I2P_HTTP_PROXY_PORT,
+        proxy: st.node.settings()?.http_proxy,
         busy,
         to_review: st.node.review_count()?,
     })
@@ -67,9 +66,9 @@ pub struct LinksForm {
     via: String,
 }
 
-fn client(via: &str) -> Result<Pinterest, AppError> {
+fn client(st: &AppState, via: &str) -> Result<Pinterest, AppError> {
     Pinterest::new(if via == "i2p" {
-        Via::I2pProxy(I2P_HTTP_PROXY_PORT)
+        Via::I2pProxy(st.node.settings()?.http_proxy)
     } else {
         Via::Direct
     })
@@ -108,7 +107,7 @@ pub async fn plan(State(st): State<AppState>, Form(f): Form<LinksForm>) -> R {
             "Paste at least one Pinterest board or profile link.",
         ));
     }
-    let client = client(&f.via)?;
+    let client = client(&st, &f.via)?;
     let (boards, problems) = spectra_import::list_boards(&client, &targets)
         .await
         .map_err(|e| AppError::bad(format!("Couldn't read those boards from Pinterest: {e:#}")))?;
@@ -163,7 +162,7 @@ pub async fn start(State(st): State<AppState>, Form(f): Form<Vec<(String, String
             "Every board was skipped, so there's nothing to import.",
         ));
     }
-    let client = client(&field("via").unwrap_or_default())?;
+    let client = client(&st, &field("via").unwrap_or_default())?;
     let progress = Arc::new(Mutex::new(Progress {
         running: true,
         status: "Starting…".into(),

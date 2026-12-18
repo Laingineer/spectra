@@ -954,7 +954,10 @@ impl Catalog {
 
     pub fn settings(&self) -> Result<Settings> {
         let mut s = Settings::default();
-        let mut st = self.conn.prepare("SELECT key, value FROM settings")?;
+        // `sam_port` (older versions) first, so `sam_address` wins.
+        let mut st = self
+            .conn
+            .prepare("SELECT key, value FROM settings ORDER BY key = 'sam_port' DESC")?;
         for row in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
             let (k, v) = row?;
             s.apply_pair(&k, &v);
@@ -970,6 +973,8 @@ impl Catalog {
                 params![k, v],
             )?;
         }
+        // Replaced by sam_address; a leftover row would override it.
+        tx.execute("DELETE FROM settings WHERE key = 'sam_port'", [])?;
         tx.commit()?;
         Ok(())
     }

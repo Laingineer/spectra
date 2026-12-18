@@ -272,9 +272,13 @@ impl Net {
         if Host::parse(host).is_ok() || (host.len() >= 516 && sam::b32_of(host).is_ok()) {
             return Ok(host.to_string());
         }
-        sam::lookup(self.sam_port, host).await.with_context(|| {
-            format!("your I2P router doesn't know {host} (its address book may still be filling)")
-        })
+        sam::lookup(&self.sam_address(), host)
+            .await
+            .with_context(|| {
+                format!(
+                    "your I2P router doesn't know {host} (its address book may still be filling)"
+                )
+            })
     }
 
     async fn fetch_over_scout(&self, host: &str, path: &str, max: usize) -> Result<String> {
@@ -291,7 +295,7 @@ impl Net {
         };
         let theirs = match Host::parse(host) {
             Ok(Host::I2p(b)) => Some(b),
-            Err(_) if sam::is_valid_i2p_name(host) => sam::lookup(self.sam_port, host)
+            Err(_) if sam::is_valid_i2p_name(host) => sam::lookup(&self.sam_address(), host)
                 .await
                 .ok()
                 .and_then(|d| sam::b32_of(&d).ok()),

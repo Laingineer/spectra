@@ -41,14 +41,14 @@
 <fieldset id="network">
   <legend>I2P</legend>
   {% if i2p.online %}
-  <p class="ok-line">Connected to your I2P router (SAM on port {{ i2p.sam_port }}).</p>
+  <p class="ok-line">Connected to your I2P router (SAM bridge at {{ i2p.sam_address }}{% if i2p.remote %}, on another computer{% endif %}).</p>
   {% else if i2p.starting %}
   <p>Connecting to your I2P router and building tunnels. The first time can take a minute or two.</p>
   {% else if i2p.locked %}
   <p>Spectra connects to I2P once you unlock it.</p>
   {% else %}
   <p class="warn">{{ i2p.problem }}</p>
-  <p>Spectra shares and browses over <b>I2P</b>, an anonymous network. Install an I2P router on this computer and Spectra connects to it through its SAM bridge (port 7656). Everything in your own library works without it.</p>
+  <p>Spectra shares and browses over <b>I2P</b>, an anonymous network. Install an I2P router on this computer (or use one on another computer in your home network, see below) and Spectra connects to it through its SAM bridge ({{ i2p.sam_address }}). Everything in your own library works without it.</p>
   <ul class="small">
     <li><b>i2pd</b> (small, recommended): <code>sudo apt install i2pd</code> on Debian or Ubuntu, or see <code>i2pd.website</code>. Its SAM bridge is on by default.</li>
     <li><b>Java I2P</b>: from <code>geti2p.net</code>. Turn on the "SAM application bridge" in its router console under Clients.</li>
@@ -59,4 +59,23 @@
   <label class="opt"><input type="radio" name="hops" value="2" {% if s.hops == 2 %}checked{% endif %}> <span><b>2 hops.</b> Faster, a little easier to trace.</span></label>
   <label class="opt"><input type="radio" name="hops" value="1" {% if s.hops <= 1 %}checked{% endif %}> <span><b>1 hop.</b> Fastest. Only hides you from the person you're talking to, not from someone watching the network.</span></label>
   <p class="muted small">Changes apply the next time Spectra starts.</p>
+
+  <h3 id="router">Where your I2P router is</h3>
+  <p>Normally the router runs on this computer and you can leave these alone. If it runs on another computer in your home network, enter that computer's IP address (or name) and port, like <code>192.168.1.20:7656</code>.</p>
+  <label>I2P router, SAM bridge <span class="muted small">(default 127.0.0.1:7656)</span>
+    <input type="text" name="sam_address" value="{{ s.sam_address }}" maxlength="270" autocomplete="off" spellcheck="false" placeholder="127.0.0.1:7656" {% if i2p.pinned %}disabled{% endif %}>
+  </label>
+  {% if i2p.pinned %}<p class="muted small">Set with <code>--sam</code> when Spectra was started, so it can't be changed here.</p>{% endif %}
+  <label>I2P router, HTTP proxy <span class="muted small">(default 127.0.0.1:4444; only used to import from Pinterest through I2P)</span>
+    <input type="text" name="http_proxy" value="{{ s.http_proxy }}" maxlength="270" autocomplete="off" spellcheck="false" placeholder="127.0.0.1:4444">
+  </label>
+  <p class="muted small">A new SAM address is used as soon as you save: Spectra reconnects straight away.</p>
+  <details class="small">
+    <summary>Using a router on another computer</summary>
+    <ul>
+      <li><b>Only on a network you trust.</b> What Spectra and the router say to each other crosses your home network unencrypted, and the SAM bridge has no password: anyone on that network who can reach it can see your node's traffic and use your router as you. Never open these ports to the internet.</li>
+      <li>The router only listens on its own computer by default. On <b>i2pd</b>, set <code>address = 0.0.0.0</code> (or that computer's LAN IP) under <code>[sam]</code>, and under <code>[httpproxy]</code> if you import through I2P, in <code>i2pd.conf</code>, then restart it. On <b>Java I2P</b>, change the SAM bridge's interface from 127.0.0.1 in the router console under Clients, and the HTTP proxy's interface under Hidden Services Manager.</li>
+      <li>Let this computer through that computer's firewall on those ports.</li>
+    </ul>
+  </details>
 </fieldset>

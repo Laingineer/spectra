@@ -1,5 +1,6 @@
 //! A small SAMv3 client: how Spectra talks to the I2P router the user has
-//! installed (i2pd or Java I2P, SAM bridge on 127.0.0.1:7656 by default).
+//! installed (i2pd or Java I2P, SAM bridge on 127.0.0.1:7656 by default, or on
+//! another computer in the LAN).
 //!
 //! SAM is a line-based text protocol. A *session* is opened on a control
 //! socket that must stay open for as long as the session lives. Every
@@ -173,12 +174,23 @@ fn explain(code: &str, msg: &str, what: &str) -> String {
     }
 }
 
-async fn connect_bridge(port: u16) -> Result<(TcpStream, String)> {
-    let mut s = TcpStream::connect(("127.0.0.1", port)).await.with_context(|| {
-        format!(
-            "no I2P router answered on 127.0.0.1:{port}. Install i2pd or Java I2P and turn on its SAM bridge"
-        )
-    })?;
+/// How long to wait for the SAM bridge to accept a connection. A router
+/// on another computer that is switched off would otherwise hang for the
+/// OS's full TCP timeout.
+const BRIDGE_CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+async fn connect_bridge(addr: &str) -> Result<(TcpStream, String)> {
+    let hint = if spectra_core::is_loopback(addr) {
+        "Install i2pd or Java I2P and turn on its SAM bridge"
+    } else {
+        "Check that the other computer is on, its router's SAM bridge listens on the network \
+         (not only 127.0.0.1), and its firewall lets this computer in"
+    };
+    let mut s = match tokio::time::timeout(BRIDGE_CONNECT_TIMEOUT, TcpStream::connect(addr)).await {
+        Ok(Ok(s)) => s,
+        Ok(Err(e)) => bail!("no I2P router answered on {addr} ({e}). {hint}"),
+        Err(_) => bail!("no I2P router answered on {addr} in time. {hint}"),
+    };
     s.set_nodelay(true)?;
     s.write_all(b"HELLO VERSION MIN=3.1 MAX=3.3\n").await?;
     let line = read_line(&mut s).await?;
@@ -191,8 +203,8 @@ async fn connect_bridge(port: u16) -> Result<(TcpStream, String)> {
 
 /// Ask the router for a fresh Ed25519 destination: (public, private), both
 /// base64. The private part is a secret; it *is* the node's I2P identity.
-pub async fn generate_destination(port: u16) -> Result<(String, String)> {
-    let (mut s, _) = connect_bridge(port).await?;
+pub async fn generate_destination(addr: &str) -> Result<(String, String)> {
+    let (mut s, _) = connect_bridge(addr).await?;
     s.write_all(format!("DEST GENERATE SIGNATURE_TYPE={SIGNATURE_TYPE}\n").as_bytes())
         .await?;
     let line = read_line(&mut s).await?;
@@ -208,11 +220,11 @@ pub async fn generate_destination(port: u16) -> Result<(String, String)> {
 
 /// Ask the router's address book what an I2P name points to. Returns the
 /// base64 destination. `name` is like `reg.i2p`.
-pub async fn lookup(port: u16, name: &str) -> Result<String> {
+pub async fn lookup(addr: &str, name: &str) -> Result<String> {
     if name.is_empty() || name.bytes().any(|b| b.is_ascii_whitespace() || b == b'=') {
         bail!("not an I2P name: {name:?}");
     }
-    let (mut s, _) = connect_bridge(port).await?;
+    let (mut s, _) = connect_bridge(addr).await?;
     s.write_all(format!("NAMING LOOKUP NAME={name}\n").as_bytes())
         .await?;
     let line = read_line(&mut s).await?;
@@ -301,7 +313,7 @@ pub fn is_valid_i2p_name(name: &str) -> bool {
 /// An open SAM stream session. Dropping it closes the control socket,
 /// which ends the session on the router.
 pub struct Sam {
-    port: u16,
+    addr: String,
     id: String,
     version: String,
     /// Full base64 destination.
@@ -317,12 +329,12 @@ impl Sam {
     /// Open a stream session for `private_key`. Returns once the router has
     /// built tunnels, which can take a while on a fresh router.
     pub async fn create(
-        port: u16,
+        addr: &str,
         public: &str,
         private_key: &str,
         tunnels: &TunnelOptions,
     ) -> Result<Arc<Sam>> {
-        let (mut ctl, version) = connect_bridge(port).await?;
+        let (mut ctl, version) = connect_bridge(addr).await?;
         let mut nonce = [0u8; 6];
         getrandom::fill(&mut nonce).map_err(|e| anyhow!("no randomness: {e}"))?;
         let id = format!("spectra-{}", hex::encode(nonce));
@@ -361,7 +373,7 @@ impl Sam {
             ka_closed.notify_waiters();
         });
         Ok(Arc::new(Sam {
-            port,
+            addr: addr.to_string(),
             id,
             version,
             destination: public.to_string(),
@@ -374,6 +386,14 @@ impl Sam {
 
     pub fn is_alive(&self) -> bool {
         self.alive.load(Ordering::SeqCst)
+    }
+
+    /// End the session now, even while streams or accept loops still hold
+    /// it (used when switching to another router).
+    pub fn close(&self) {
+        self.keepalive.abort();
+        self.alive.store(false, Ordering::SeqCst);
+        self.closed.notify_waiters();
     }
 
     /// Wait until the router ends the session (router restarted or quit).
@@ -401,7 +421,7 @@ impl Sam {
         {
             bail!("not an I2P address");
         }
-        let (mut s, _) = connect_bridge(self.port).await?;
+        let (mut s, _) = connect_bridge(&self.addr).await?;
         s.write_all(
             format!(
                 "STREAM CONNECT ID={} DESTINATION={dest} SILENT=false\n",
@@ -418,7 +438,7 @@ impl Sam {
     /// Wait for one incoming stream. Returns it and the caller's base32
     /// label, which I2P guarantees: nobody can connect as someone else.
     pub async fn accept(&self) -> Result<(TcpStream, String)> {
-        let (mut s, _) = connect_bridge(self.port).await?;
+        let (mut s, _) = connect_bridge(&self.addr).await?;
         s.write_all(format!("STREAM ACCEPT ID={} SILENT=false\n", self.id).as_bytes())
             .await?;
         let line = read_line(&mut s).await?;
