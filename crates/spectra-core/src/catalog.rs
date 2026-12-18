@@ -194,10 +194,13 @@ impl Catalog {
     }
 
     fn init(conn: Connection) -> Result<Self> {
+        // synchronous = NORMAL: with WAL the catalog still can't be corrupted
+        // by a crash, but it no longer waits for the disk after every single
+        // change, which on a USB stick or hard disk made imports crawl.
         // temp_store = MEMORY: SQLite's sort and temp files would otherwise go
         // to the system temp folder, outside Spectra's own folder.
         conn.execute_batch(
-            "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;",
+            "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;",
         )?;
         conn.execute_batch(SCHEMA)?;
         conn.execute_batch(crate::feed::SCHEMA)?;

@@ -76,6 +76,55 @@ pub struct Spectra {
     store: BlobStore,
     catalog: Mutex<Catalog>,
     keys: identity::Keyring,
+    /// Boards whose new versions are held back while many images go in
+    /// (see [`Spectra::hold_board`]): board id to (holders, changed).
+    held: Mutex<std::collections::HashMap<String, (usize, bool)>>,
+}
+
+/// While alive, changes to a board are not recorded as new versions one by
+/// one; one version is recorded when the last hold ends. See
+/// [`Spectra::hold_board`].
+pub struct BoardHold<'a> {
+    node: &'a Spectra,
+    board: String,
+}
+
+impl BoardHold<'_> {
+    /// Record a version now if the board changed, and keep holding.
+    pub fn flush(&self) -> Result<()> {
+        let changed = {
+            let mut held = self.node.held.lock().unwrap_or_else(|e| e.into_inner());
+            match held.get_mut(&self.board) {
+                Some(e) => std::mem::take(&mut e.1),
+                None => false,
+            }
+        };
+        if changed {
+            self.node.commit_board_now(&self.board)?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for BoardHold<'_> {
+    fn drop(&mut self) {
+        let changed = {
+            let mut held = self.node.held.lock().unwrap_or_else(|e| e.into_inner());
+            match held.get_mut(&self.board) {
+                Some(e) if e.0 > 1 => {
+                    e.0 -= 1;
+                    false
+                }
+                Some(_) => held.remove(&self.board).is_some_and(|e| e.1),
+                None => false,
+            }
+        };
+        if changed && let Err(e) = self.node.commit_board_now(&self.board) {
+            // The images are saved either way; the next change to the
+            // board records a version that includes them.
+            eprintln!("recording board {}: {e:#}", self.board);
+        }
+    }
 }
 
 impl Spectra {
@@ -101,6 +150,7 @@ impl Spectra {
             store,
             catalog: Mutex::new(catalog),
             keys,
+            held: Mutex::new(Default::default()),
         })
     }
 
@@ -539,7 +589,36 @@ impl Spectra {
 
     /// Record the board's current state in its local history (signed with
     /// the local key, never shared). Does nothing if nothing changed.
+    /// Hold back new versions of a board while adding many images to it.
+    /// Each change otherwise records a whole new signed manifest, which for
+    /// a big board is slow and fills the disk with near-identical versions.
+    pub fn hold_board(&self, id: &str) -> BoardHold<'_> {
+        self.held
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(id.to_string())
+            .or_insert((0, false))
+            .0 += 1;
+        BoardHold {
+            node: self,
+            board: id.to_string(),
+        }
+    }
+
     fn commit_board(&self, id: &str) -> Result<Option<String>> {
+        if let Some(e) = self
+            .held
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(id)
+        {
+            e.1 = true;
+            return Ok(None);
+        }
+        self.commit_board_now(id)
+    }
+
+    fn commit_board_now(&self, id: &str) -> Result<Option<String>> {
         let head = self.db().board(id)?.and_then(|b| b.head);
         let local = self.keys.get("local")?;
         let Some(manifest) = self.build_manifest(id, &local, head)? else {

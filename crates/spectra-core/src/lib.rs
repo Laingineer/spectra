@@ -20,7 +20,7 @@ pub mod upkeep;
 pub use catalog::{Board, ImageRecord};
 pub use discovery::{AddressBook, NsfwSubscription};
 pub use feed::{FeedItem, NsfwMode};
-pub use node::{ClearWhat, FeedView, FeedViewQuery, ImportOutcome, Spectra};
+pub use node::{BoardHold, ClearWhat, FeedView, FeedViewQuery, ImportOutcome, Spectra};
 pub use rank::{Reason, Sort, Taste};
 pub use settings::{
     DEFAULT_HTTP_PROXY, DEFAULT_SAM_ADDRESS, PersonaMode, Settings, TimestampPrecision,

@@ -25,10 +25,8 @@ use spectra_core::{ImportOutcome, Spectra};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// Download this many images at once.
-const PARALLEL: usize = 4;
-/// Pause between batches, to go easy on Pinterest.
-const BATCH_PAUSE: Duration = Duration::from_millis(300);
+/// Download this many images at once (about what a browser does).
+const PARALLEL: usize = 8;
 
 #[derive(Clone, Debug, Default)]
 pub struct BoardProgress {
@@ -245,6 +243,8 @@ async fn import_feed(
     seen: &mut std::collections::HashSet<String>,
     progress: &Shared,
 ) -> Result<()> {
+    // One new board version per page of pins, not two per pin.
+    let hold = (!board_id.is_empty()).then(|| node.hold_board(board_id));
     let mut bookmarks: Vec<String> = Vec::new();
     let mut empty_in_a_row = 0;
     let mut stale_in_a_row = 0;
@@ -279,6 +279,11 @@ async fn import_feed(
                 node, client, &fresh, tag, board_id, board_name, idx, progress,
             )
             .await;
+            if let Some(h) = &hold
+                && let Err(e) = h.flush()
+            {
+                problem(progress, format!("“{board_name}”: {e:#}"));
+            }
         }
         let before = bookmarks.len();
         for b in returned {
@@ -313,40 +318,49 @@ async fn import_pins(
     idx: usize,
     progress: &Shared,
 ) {
-    for batch in pins.chunks(PARALLEL) {
-        let mut tasks = tokio::task::JoinSet::new();
-        for (i, pin) in batch.iter().enumerate() {
-            let Some(url) = pin.image_url.clone() else {
-                set(progress, |p| p.boards[idx].skipped += 1);
-                continue;
+    // Downloads run PARALLEL at a time, and each image is saved (decoded,
+    // previewed, written) on a blocking thread as soon as it arrives, so
+    // saving never holds up the downloads.
+    let slots = Arc::new(tokio::sync::Semaphore::new(PARALLEL));
+    let mut tasks = tokio::task::JoinSet::new();
+    for pin in pins {
+        let Some(url) = pin.image_url.clone() else {
+            set(progress, |p| p.boards[idx].skipped += 1);
+            continue;
+        };
+        let (c, node, slots) = (client.clone(), node.clone(), slots.clone());
+        let (pin, tag, board) = (pin.clone(), tag.to_string(), board_id.to_string());
+        tasks.spawn(async move {
+            let bytes = {
+                let _slot = slots.acquire_owned().await;
+                c.image(&url).await
             };
-            let c = client.clone();
-            tasks.spawn(async move { (i, c.image(&url).await) });
-        }
-        let mut results = Vec::new();
-        while let Some(r) = tasks.join_next().await {
-            if let Ok(r) = r {
-                results.push(r);
+            let id = pin.id.clone();
+            let outcome = match bytes {
+                Ok(b) => tokio::task::spawn_blocking(move || {
+                    let board = (!board.is_empty()).then_some(board.as_str());
+                    save_pin(&node, board, &pin, &tag, &b)
+                })
+                .await
+                .unwrap_or_else(|e| Err(anyhow::anyhow!("{e}"))),
+                Err(e) => Err(e),
+            };
+            (id, outcome)
+        });
+    }
+    while let Some(r) = tasks.join_next().await {
+        let Ok((id, outcome)) = r else { continue };
+        set(progress, |p| {
+            let b = &mut p.boards[idx];
+            match &outcome {
+                Ok(ImportOutcome::Added(_)) => b.added += 1,
+                Ok(ImportOutcome::AlreadyHad(_)) => b.already += 1,
+                Err(_) => b.failed += 1,
             }
+        });
+        if let Err(e) = outcome {
+            problem(progress, format!("“{board_name}” pin {id}: {e:#}"));
         }
-        results.sort_by_key(|(i, _)| *i);
-        for (i, bytes) in results {
-            let pin = &batch[i];
-            let board = (!board_id.is_empty()).then_some(board_id);
-            let outcome = bytes.and_then(|b| save_pin(node, board, pin, tag, &b));
-            set(progress, |p| {
-                let b = &mut p.boards[idx];
-                match &outcome {
-                    Ok(ImportOutcome::Added(_)) => b.added += 1,
-                    Ok(ImportOutcome::AlreadyHad(_)) => b.already += 1,
-                    Err(_) => b.failed += 1,
-                }
-            });
-            if let Err(e) = outcome {
-                problem(progress, format!("“{board_name}” pin {}: {e:#}", pin.id));
-            }
-        }
-        tokio::time::sleep(BATCH_PAUSE).await;
     }
 }
 
